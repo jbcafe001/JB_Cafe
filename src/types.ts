@@ -260,7 +260,7 @@ export interface CafeSettings {
   outletTerminal: string;
   taxConfig: string;
   logoUrl?: string;
-  // RETSOL RTP-82UW Wi-Fi Printer Configuration
+  // TVS RP 3230 ABW Network / Wi-Fi Thermal Printer Configuration
   printerIp?: string;
   printerPort?: number;
   printBridgeUrl?: string;

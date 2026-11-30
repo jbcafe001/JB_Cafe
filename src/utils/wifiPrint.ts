@@ -28,7 +28,7 @@ export async function checkWifiBridgeStatus(bridgeUrl?: string): Promise<boolean
 }
 
 /**
- * Sends a test print command to the RETSOL RTP-82UW Wi-Fi printer via the local bridge.
+ * Sends a test print command to the TVS RP 3230 thermal printer via the local bridge.
  */
 export async function sendTestPrintToWifi(
   bridgeUrl?: string,
@@ -55,7 +55,7 @@ export async function sendTestPrintToWifi(
     if (res.ok && data.success) {
       return {
         success: true,
-        message: data.message || 'Test print sent to RETSOL RTP-82UW Wi-Fi printer successfully!',
+        message: data.message || 'Test print sent to TVS RP 3230 printer successfully!',
         printerIp: data.printerIp,
       };
     }
@@ -75,7 +75,7 @@ export async function sendTestPrintToWifi(
 }
 
 /**
- * Sends KOT data to the RETSOL RTP-82UW Wi-Fi thermal printer via the print bridge.
+ * Sends KOT data to the TVS RP 3230 thermal printer via the print bridge.
  */
 export async function sendKotToWifiPrinter(
   kotData: KotData,
@@ -104,7 +104,7 @@ export async function sendKotToWifiPrinter(
     if (res.ok && data.success) {
       return {
         success: true,
-        message: data.message || 'KOT printed on RETSOL RTP-82UW Wi-Fi printer.',
+        message: data.message || 'KOT printed on TVS RP 3230 printer.',
         printerIp: data.printerIp,
       };
     }

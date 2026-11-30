@@ -1,10 +1,10 @@
 @echo off
-title JB Cafe - RETSOL RTP-82UW Wi-Fi Printer Bridge
+title JB Cafe - TVS RP 3230 Thermal Printer Bridge
 echo ===============================================================
-echo     JB PAVILION ^& CAFE - RETSOL RTP-82UW WI-FI PRINTER BRIDGE
+echo     JB PAVILION ^& CAFE - TVS RP 3230 THERMAL PRINTER BRIDGE
 echo ===============================================================
 echo.
-echo Connecting to RETSOL 3" Thermal Printer over Wi-Fi (Port 9100)...
+echo Connecting to TVS RP 3230 3" Thermal Printer (Port 9100)...
 echo HTTP Bridge listening on port 8080 for POS ^& Waiter Mobiles.
 echo.
 echo Press Ctrl+C anytime to stop.

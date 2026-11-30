@@ -1,7 +1,8 @@
 /**
- * RETSOL RTP-82UW Wi-Fi Thermal Printer Bridge for JB Pavilion & Cafe
+ * TVS RP 3230 / RP 3230 ABW Thermal Receipt Printer Bridge for JB Pavilion & Cafe
  * 
- * Communicates directly with RETSOL RTP-82UW 3" Thermal Receipt Printer over local Wi-Fi (Port 9100).
+ * Communicates directly with TVS RP 3230 3" High-Speed (230mm/s) Thermal Printer
+ * over local Network / Ethernet / Wi-Fi (Port 9100).
  * Runs an HTTP endpoint on port 8080 for web apps (Vercel & Localhost) to trigger silent printing.
  * 
  * Default Printer IP: 192.168.1.100 (configurable via config.json or environment variable PRINTER_IP)
@@ -76,7 +77,7 @@ function padLine(left, right, width = LINE_WIDTH) {
 }
 
 /**
- * Builds raw ESC/POS binary data for RETSOL RTP-82UW Wi-Fi thermal printer
+ * Builds raw ESC/POS binary data for TVS RP 3230 thermal printer
  */
 function buildKotEscPos(data) {
   const brandName = (data.brand === 'KUNAFA' ? 'KUNAFA DESSERTS' : 'JB PAVILION & CAFE').toUpperCase();
@@ -184,7 +185,7 @@ function buildKotEscPos(data) {
 }
 
 /**
- * Builds a quick test print slip for RETSOL RTP-82UW
+ * Builds a quick test print slip for TVS RP 3230
  */
 function buildTestEscPos(ip, port) {
   const buffers = [];
@@ -194,16 +195,17 @@ function buildTestEscPos(ip, port) {
   append(CMD.ALIGN_CENTER);
   append(CMD.TEXT_DOUBLE);
   append(CMD.TEXT_BOLD_ON);
-  append('RETSOL RTP-82UW\n');
+  append('TVS RP 3230\n');
   append(CMD.TEXT_NORMAL);
   append(CMD.TEXT_BOLD_OFF);
-  append('3" Wi-Fi Thermal Receipt Printer\n');
+  append('3" High-Speed Thermal Receipt Printer\n');
   append(makeDivider('='));
 
   append(CMD.ALIGN_LEFT);
   append(CMD.TEXT_BOLD_ON);
   append('CONNECTION TEST: SUCCESSFUL!\n');
   append(CMD.TEXT_BOLD_OFF);
+  append(`Printer Model: TVS RP 3230 ABW\n`);
   append(`Printer IP   : ${ip}\n`);
   append(`Printer Port : ${port}\n`);
   append(`Printer Mode : RAW TCP ESC/POS\n`);
@@ -212,7 +214,7 @@ function buildTestEscPos(ip, port) {
 
   append(CMD.ALIGN_CENTER);
   append('JB PAVILION & CAFE\n');
-  append('Wi-Fi KOT Printing System Active\n');
+  append('Kitchen KOT Printing System Active\n');
 
   append(CMD.FEED_LINES(4));
   append(CMD.FULL_CUT);
@@ -229,7 +231,7 @@ function sendToPrinter(rawBuffer, targetIp, targetPort) {
     const ip = targetIp || config.printerIp;
     const port = targetPort || config.printerPort;
 
-    console.log(`[Printer] Connecting to RETSOL RTP-82UW at ${ip}:${port}...`);
+    console.log(`[Printer] Connecting to TVS RP 3230 at ${ip}:${port}...`);
     const socket = new net.Socket();
     socket.setTimeout(6000);
 
@@ -238,19 +240,19 @@ function sendToPrinter(rawBuffer, targetIp, targetPort) {
       socket.write(rawBuffer, () => {
         console.log('[Printer] Data sent successfully. Closing socket.');
         socket.end();
-        resolve({ success: true, message: `Printed successfully to RETSOL RTP-82UW (${ip}:${port})` });
+        resolve({ success: true, message: `Printed successfully to TVS RP 3230 (${ip}:${port})` });
       });
     });
 
     socket.on('timeout', () => {
       console.error(`[Printer] Connection timed out (${ip}:${port})`);
       socket.destroy();
-      reject(new Error(`Connection to printer at ${ip}:${port} timed out. Make sure the printer is turned on and connected to the same Wi-Fi router.`));
+      reject(new Error(`Connection to TVS printer at ${ip}:${port} timed out. Make sure the printer is turned on and connected to the same network.`));
     });
 
     socket.on('error', (err) => {
       console.error(`[Printer] Socket error: ${err.message}`);
-      reject(new Error(`Printer error (${ip}:${port}): ${err.message}`));
+      reject(new Error(`TVS Printer error (${ip}:${port}): ${err.message}`));
     });
   });
 }
@@ -274,7 +276,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       status: 'online',
-      model: 'RETSOL RTP-82UW',
+      model: 'TVS RP 3230 ABW',
       printerIp: config.printerIp,
       printerPort: config.printerPort,
       serverPort: config.serverPort,
@@ -303,7 +305,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
-          message: `Test print successful on RETSOL RTP-82UW (${targetIp}:${targetPort})`,
+          message: `Test print successful on TVS RP 3230 (${targetIp}:${targetPort})`,
           printerIp: targetIp,
         }));
       } catch (err) {
@@ -339,7 +341,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
-          message: `KOT printed on RETSOL RTP-82UW (${targetIp}:${targetPort})`,
+          message: `KOT printed on TVS RP 3230 (${targetIp}:${targetPort})`,
           printerIp: targetIp,
         }));
       } catch (err) {
@@ -382,10 +384,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(config.serverPort, () => {
   console.log('===============================================================');
-  console.log('  RETSOL RTP-82UW Wi-Fi Print Bridge - JB Pavilion & Cafe');
+  console.log('  TVS RP 3230 ABW Thermal Printer Bridge - JB Pavilion & Cafe');
   console.log('===============================================================');
   console.log(`[Bridge Server] Running on http://localhost:${config.serverPort}`);
-  console.log(`[Target Printer] RETSOL RTP-82UW @ ${config.printerIp}:${config.printerPort}`);
+  console.log(`[Target Printer] TVS RP 3230 @ ${config.printerIp}:${config.printerPort}`);
   console.log('Endpoints:');
   console.log(`  - Health Check : GET  http://localhost:${config.serverPort}/health`);
   console.log(`  - Test Print   : POST http://localhost:${config.serverPort}/test-print`);

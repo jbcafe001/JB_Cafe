@@ -144,7 +144,7 @@ export const AdminSettings: React.FC = () => {
         </div>
       </div>
 
-      {/* RETSOL RTP-82UW Wi-Fi Thermal Printer Card */}
+      {/* TVS RP 3230 ABW Thermal Printer Card */}
       {!isKunafaAdmin && (
         <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-4">
           <div className="flex items-start justify-between">
@@ -152,14 +152,14 @@ export const AdminSettings: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-amber-600" />
                 <h3 className="font-extrabold text-stone-900 text-sm">
-                  Wi-Fi Kitchen Printer (RETSOL RTP-82UW)
+                  Kitchen Thermal Printer (TVS RP 3230 ABW)
                 </h3>
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                  80mm / 3" Thermal
+                  3" 80mm High Speed (230mm/s) • Ethernet / USB
                 </span>
               </div>
               <p className="text-xs text-stone-500 mt-1">
-                Direct silent printing over local Wi-Fi network (Port 9100 ESC/POS).
+                Direct silent printing over local network / Wi-Fi (Port 9100 ESC/POS).
               </p>
             </div>
 
@@ -187,7 +187,7 @@ export const AdminSettings: React.FC = () => {
                 className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl font-mono font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
               />
               <span className="text-[10px] text-stone-400 mt-0.5 block">
-                Local Wi-Fi IP of the RETSOL RTP-82UW printer
+                Local network IP of the TVS RP 3230 printer
               </span>
             </div>
 
@@ -231,12 +231,12 @@ export const AdminSettings: React.FC = () => {
               {testPrintStatus?.loading ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Connecting to RETSOL...</span>
+                  <span>Connecting to TVS RP 3230...</span>
                 </>
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Test Print to RETSOL Printer</span>
+                  <span>Send Test Print to TVS RP 3230</span>
                 </>
               )}
             </button>
@@ -259,17 +259,18 @@ export const AdminSettings: React.FC = () => {
             )}
           </div>
 
-          {/* RETSOL RTP-82UW Quick IP Guide */}
+          {/* TVS RP 3230 Quick IP Guide */}
           <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-3 text-xs text-amber-900 space-y-1">
             <div className="font-bold flex items-center gap-1.5 text-amber-950">
               <Info className="w-4 h-4 text-amber-700 shrink-0" />
-              <span>How to find your RETSOL RTP-82UW Printer's Wi-Fi IP Address:</span>
+              <span>How to find your TVS RP 3230 Printer's IP Address:</span>
             </div>
             <ol className="list-decimal list-inside space-y-0.5 text-[11px] text-amber-900/90 pl-1">
-              <li>Turn <strong>OFF</strong> the printer using the front power switch.</li>
-              <li>Press and <strong>HOLD</strong> the <strong>FEED</strong> button on top of the printer.</li>
+              <li>Make sure the printer is connected to your Wi-Fi router / network via Ethernet LAN cable (or Wi-Fi).</li>
+              <li>Turn <strong>OFF</strong> the printer using the power switch.</li>
+              <li>Press and <strong>HOLD</strong> the <strong>FEED</strong> button on top/front panel.</li>
               <li>Turn the power switch <strong>ON</strong> while continuing to hold the FEED button.</li>
-              <li>Release the button after 2 seconds. The printer will print a test ticket showing the <strong>IP Address</strong> (e.g. 192.168.1.100).</li>
+              <li>Release the button after 2-3 seconds when it beeps/prints. The printer will print a configuration slip showing the <strong>IP Address</strong> (e.g. 192.168.1.100).</li>
               <li>Type that IP in the box above, click <strong>Save Printer</strong>, and tap <strong>Send Test Print</strong>!</li>
             </ol>
           </div>

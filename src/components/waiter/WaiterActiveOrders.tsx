@@ -134,7 +134,7 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                         </span>
                         <button
                           type="button"
-                          title="Print KOT Ticket (RETSOL Wi-Fi / Local)"
+                          title="Print KOT Ticket (TVS RP 3230 / Local)"
                           onClick={(e) => {
                             e.stopPropagation();
                             const kotData: KotData = {

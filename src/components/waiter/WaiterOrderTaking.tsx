@@ -255,7 +255,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
     setLastKotData(kotData);
 
-    // 1. Send directly to RETSOL RTP-82UW Wi-Fi thermal printer if configured
+    // 1. Send directly to TVS RP 3230 thermal printer if configured
     if (settings?.printerIp) {
       sendKotToWifiPrinter(
         kotData,
@@ -263,7 +263,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
         settings.printerIp,
         settings.printerPort
       ).catch((err) => {
-        console.warn('RETSOL Wi-Fi printer bridge unreachable:', err);
+        console.warn('TVS RP 3230 printer bridge unreachable:', err);
       });
     }
 
@@ -300,7 +300,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
           {settings?.printerIp && (
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-50 text-amber-900 text-xs font-bold rounded-full border border-amber-200 shadow-2xs">
               <Wifi className="w-3.5 h-3.5 text-amber-600" />
-              KOT Sent to RETSOL Wi-Fi Printer ({settings.printerIp})
+              KOT Sent to TVS RP 3230 Printer ({settings.printerIp})
             </span>
           )}
 
