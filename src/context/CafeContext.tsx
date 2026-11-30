@@ -28,7 +28,8 @@ import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { getCafeBusinessDate, getCafeOrderPrefix } from '../utils/dateUtils';
 import { getCategoryImageUrl, getMenuItemImage, getOrderItemImage } from '../utils/menuImages';
-import { printKotTicket } from '../utils/kotGenerator';
+import { printKotTicket, KotData } from '../utils/kotGenerator';
+import { sendKotToWifiPrinter } from '../utils/wifiPrint';
 
 interface CreateOrderParams {
   tableId: string;
@@ -466,7 +467,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (order.status === 'new' && !printedOrdersRef.current.has(order.id)) {
         printedOrdersRef.current.add(order.id);
 
-        printKotTicket({
+        const kotData: KotData = {
           orderNumber: order.orderNumber,
           tableName: order.tableNumber,
           customerName: order.customerName || 'Guest',
@@ -476,10 +477,34 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
           paymentMethod: order.paymentMethod,
           date: order.date,
           time: order.createdAt,
-        });
+        };
+
+        // 1. If TVS RP 3230 Wi-Fi/LAN bridge is configured, try sending raw ESC/POS directly to printer
+        if (settings?.printerIp) {
+          sendKotToWifiPrinter(
+            kotData,
+            settings.printBridgeUrl,
+            settings.printerIp,
+            settings.printerPort
+          )
+            .then((res) => {
+              if (!res.success) {
+                // If bridge couldn't reach printer, fall back to browser/Windows driver print
+                console.warn('Wi-Fi bridge print unsuccessful, falling back to browser print:', res.message);
+                printKotTicket(kotData);
+              }
+            })
+            .catch((err) => {
+              console.warn('Wi-Fi bridge print error, falling back to browser print:', err);
+              printKotTicket(kotData);
+            });
+        } else {
+          // 2. Standard browser / Windows driver print (Silent Kiosk Mode)
+          printKotTicket(kotData);
+        }
       }
     });
-  }, [orders, isAutoPrintStation]);
+  }, [orders, isAutoPrintStation, settings]);
 
   // Auth & Roles
   const login = (email: string, role: UserRole, name: string, uid: string) => {
