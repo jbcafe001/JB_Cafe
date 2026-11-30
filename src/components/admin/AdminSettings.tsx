@@ -4,7 +4,7 @@ import { Coffee, RotateCcw, Shield, Check, Info, Printer, Wifi, Send, CheckCircl
 import { sendTestPrintToWifi } from '../../utils/wifiPrint';
 
 export const AdminSettings: React.FC = () => {
-  const { resetDemoData, settings, updateSettings, currentRole } = useCafe();
+  const { resetDemoData, settings, updateSettings, currentRole, isAutoPrintStation, toggleAutoPrintStation } = useCafe();
   const isKunafaAdmin = currentRole === 'admin_kunafa';
   const [resetDone, setResetDone] = useState(false);
 
@@ -218,6 +218,30 @@ export const AdminSettings: React.FC = () => {
                 Address of the local bridge on your PC (started with start-wifi-printer.bat)
               </span>
             </div>
+          </div>
+
+          {/* Kitchen Auto-Print Station Mode Toggle */}
+          <div className="flex items-center justify-between p-3.5 bg-amber-50/70 border border-amber-200/90 rounded-xl">
+            <div className="flex items-center gap-3">
+              <Printer className="w-5 h-5 text-amber-700 shrink-0" />
+              <div>
+                <span className="font-extrabold text-xs text-stone-900 block">
+                  Kitchen Auto-Print Station Mode
+                </span>
+                <span className="text-[11px] text-stone-600 block">
+                  Turn ON on this screen/device to automatically print KOT whenever ANY of the 10 waiters places an order from their mobile!
+                </span>
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={isAutoPrintStation}
+                onChange={toggleAutoPrintStation}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
           </div>
 
           {/* Test Print Button & Status */}

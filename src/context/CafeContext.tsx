@@ -28,6 +28,7 @@ import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { getCafeBusinessDate, getCafeOrderPrefix } from '../utils/dateUtils';
 import { getCategoryImageUrl, getMenuItemImage, getOrderItemImage } from '../utils/menuImages';
+import { printKotTicket } from '../utils/kotGenerator';
 
 interface CreateOrderParams {
   tableId: string;
@@ -136,6 +137,10 @@ interface CafeContextType {
   // Settings
   settings: CafeSettings;
   updateSettings: (updates: Partial<CafeSettings>) => void;
+
+  // Kitchen Auto-Print Station (for automatic printing when any waiter orders from mobile)
+  isAutoPrintStation: boolean;
+  toggleAutoPrintStation: () => void;
 }
 
 const STORAGE_KEY = 'brew_and_bite_cafe_state_v1';
@@ -420,6 +425,61 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
   };
+
+  // Kitchen Auto-Print Station Mode
+  const [isAutoPrintStation, setIsAutoPrintStation] = useState<boolean>(() => {
+    return localStorage.getItem('jb_cafe_auto_print_station') === 'true';
+  });
+
+  const toggleAutoPrintStation = () => {
+    setIsAutoPrintStation((prev) => {
+      const next = !prev;
+      localStorage.setItem('jb_cafe_auto_print_station', String(next));
+      addToast(
+        next
+          ? 'Kitchen Auto-Print Station ENABLED! Incoming orders from waiter mobiles will print automatically.'
+          : 'Kitchen Auto-Print Station DISABLED.',
+        next ? 'success' : 'info'
+      );
+      return next;
+    });
+  };
+
+  // Kitchen Auto-Print Station: Automatically prints newly arriving orders from any waiter mobile
+  const printedOrdersRef = useRef<Set<string>>(new Set());
+  const initialOrdersLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAutoPrintStation) return;
+
+    // When the app first loads, record existing order IDs so we don't re-print old orders
+    if (!initialOrdersLoadedRef.current) {
+      if (orders.length > 0) {
+        orders.forEach((o) => printedOrdersRef.current.add(o.id));
+        initialOrdersLoadedRef.current = true;
+      }
+      return;
+    }
+
+    // When new orders arrive in real-time from any waiter's mobile phone:
+    orders.forEach((order) => {
+      if (order.status === 'new' && !printedOrdersRef.current.has(order.id)) {
+        printedOrdersRef.current.add(order.id);
+
+        printKotTicket({
+          orderNumber: order.orderNumber,
+          tableName: order.tableNumber,
+          customerName: order.customerName || 'Guest',
+          waiterName: order.waiterName,
+          items: order.items,
+          notes: order.notes,
+          paymentMethod: order.paymentMethod,
+          date: order.date,
+          time: order.createdAt,
+        });
+      }
+    });
+  }, [orders, isAutoPrintStation]);
 
   // Auth & Roles
   const login = (email: string, role: UserRole, name: string, uid: string) => {
@@ -1635,6 +1695,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         showConfirm,
         addToast,
         resetDemoData,
+        isAutoPrintStation,
+        toggleAutoPrintStation,
       }}
     >
       {children}
