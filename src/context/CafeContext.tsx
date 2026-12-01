@@ -142,6 +142,7 @@ interface CafeContextType {
   // Kitchen Auto-Print Station (for automatic printing when any waiter orders from mobile)
   isAutoPrintStation: boolean;
   toggleAutoPrintStation: () => void;
+  markOrderPrinted: (orderId: string) => void;
 }
 
 const STORAGE_KEY = 'brew_and_bite_cafe_state_v1';
@@ -220,7 +221,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logoUrl: '/logo.png',
     currencySymbol: 'INR (₹)',
     outletTerminal: 'Main Dining Floor — POS #01',
-    taxConfig: '5% Inclusive CGST + SGST'
+    taxConfig: '5% Inclusive CGST + SGST',
+    printerMode: 'tablet_mobile',
   });
 
   const [confirmConfig, setConfirmConfig] = useState<{
@@ -237,6 +239,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isRemoteUpdate = useRef(false);
   const [isSyncing, setIsSyncing] = useState(true);
+  const [ordersReady, setOrdersReady] = useState(false);
   // Stays true until Firebase Auth resolves — prevents login-page flash on refresh
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [requiresPasswordChange, setRequiresPasswordChange] = useState(false);
@@ -293,11 +296,16 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const unsubs: (() => void)[] = [];
 
-    const attachListener = (source: any, setter: ((data: any[]) => void) | React.Dispatch<React.SetStateAction<any[]>>) => {
+    const attachListener = (
+      source: any,
+      setter: ((data: any[]) => void) | React.Dispatch<React.SetStateAction<any[]>>,
+      onLoaded?: () => void
+    ) => {
       // source can be a collection reference or a query
       const unsub = onSnapshot(typeof source === 'string' ? collection(db, source) : source, (snap: any) => {
         setter(snap.docs.map((d: any) => ({ id: d.id, ...d.data() })));
         setIsSyncing(false);
+        onLoaded?.();
       });
       unsubs.push(unsub);
     };
@@ -320,7 +328,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Admins need everything for reports and full history
     if (currentRole === 'admin' || currentRole === 'admin_kunafa') {
-      attachListener('orders', setOrders);
+      attachListener('orders', setOrders, () => setOrdersReady(true));
       attachListener('expenses', setExpenses);
       attachListener('stockAdditions', setStockAdditions);
       attachListener('materialUsageLogs', setMaterialUsageLogs);
@@ -334,7 +342,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         collection(db, 'orders'),
         where('status', 'in', ['new', 'preparing', 'ready', 'served'])
       );
-      attachListener(activeOrdersQuery, setOrders);
+      attachListener(activeOrdersQuery, setOrders, () => setOrdersReady(true));
       attachListener('notifications', setNotifications);
     }
 
@@ -349,6 +357,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     unsubs.push(unsubSettings);
 
     return () => {
+      setOrdersReady(false);
+      initialOrdersLoadedRef.current = false;
       unsubs.forEach(unsub => unsub());
     };
   }, [isLoggedIn, currentRole]);
@@ -450,19 +460,21 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const printedOrdersRef = useRef<Set<string>>(new Set());
   const initialOrdersLoadedRef = useRef(false);
 
-  useEffect(() => {
-    if (!isAutoPrintStation) return;
+  const markOrderPrinted = (orderId: string) => {
+    printedOrdersRef.current.add(orderId);
+  };
 
-    // When the app first loads, record existing order IDs so we don't re-print old orders
+  useEffect(() => {
+    if (!isAutoPrintStation || !ordersReady) return;
+
+    // When the app first loads (even if 0 orders), record existing order IDs so we don't re-print old orders
     if (!initialOrdersLoadedRef.current) {
-      if (orders.length > 0) {
-        orders.forEach((o) => printedOrdersRef.current.add(o.id));
-        initialOrdersLoadedRef.current = true;
-      }
+      orders.forEach((o) => printedOrdersRef.current.add(o.id));
+      initialOrdersLoadedRef.current = true;
       return;
     }
 
-    // When new orders arrive in real-time from any waiter's mobile phone:
+    // When new orders arrive in real-time from any waiter's mobile or tablet:
     orders.forEach((order) => {
       if (order.status === 'new' && !printedOrdersRef.current.has(order.id)) {
         printedOrdersRef.current.add(order.id);
@@ -479,32 +491,37 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
           time: order.createdAt,
         };
 
-        // 1. If TVS RP 3230 Wi-Fi/LAN bridge is configured, try sending raw ESC/POS directly to printer
-        if (settings?.printerIp) {
+        const effectiveMode = settings?.printerMode || 'tablet_mobile';
+
+        // 1. Try Tablet/Mobile RawBT WebSocket (ws://localhost:40213) or PC Bridge (http://localhost:8080)
+        if (effectiveMode === 'tablet_mobile' || settings?.printerIp) {
           sendKotToWifiPrinter(
             kotData,
-            settings.printBridgeUrl,
-            settings.printerIp,
-            settings.printerPort
+            settings?.printBridgeUrl,
+            settings?.printerIp,
+            settings?.printerPort,
+            {
+              printerMode: effectiveMode,
+              allowRawBtDeepLink: false,
+            }
           )
             .then((res) => {
               if (!res.success) {
-                // If bridge couldn't reach printer, fall back to browser/Windows driver print
-                console.warn('Wi-Fi bridge print unsuccessful, falling back to browser print:', res.message);
+                console.warn('Direct thermal bridge/service unavailable, falling back to browser print:', res.message);
                 printKotTicket(kotData);
               }
             })
             .catch((err) => {
-              console.warn('Wi-Fi bridge print error, falling back to browser print:', err);
+              console.warn('Direct thermal print error, falling back to browser print:', err);
               printKotTicket(kotData);
             });
         } else {
-          // 2. Standard browser / Windows driver print (Silent Kiosk Mode)
+          // 2. Standard browser / OS driver print fallback
           printKotTicket(kotData);
         }
       }
     });
-  }, [orders, isAutoPrintStation, settings]);
+  }, [orders, ordersReady, isAutoPrintStation, settings]);
 
   // Auth & Roles
   const login = (email: string, role: UserRole, name: string, uid: string) => {
@@ -1722,6 +1739,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resetDemoData,
         isAutoPrintStation,
         toggleAutoPrintStation,
+        markOrderPrinted,
       }}
     >
       {children}

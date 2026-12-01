@@ -18,6 +18,8 @@ import {
   Server,
   Zap,
   Cable,
+  Smartphone,
+  Monitor,
 } from 'lucide-react';
 import { sendTestPrintToWifi } from '../../utils/wifiPrint';
 
@@ -53,7 +55,15 @@ export const AdminSettings: React.FC = () => {
 
   const handleTestPrint = async () => {
     setTestPrintStatus({ loading: true });
-    const res = await sendTestPrintToWifi(profile.printBridgeUrl, profile.printerIp, profile.printerPort);
+    const res = await sendTestPrintToWifi(
+      profile.printBridgeUrl,
+      profile.printerIp,
+      profile.printerPort,
+      {
+        printerMode: profile.printerMode || 'tablet_mobile',
+        allowRawBtDeepLink: true,
+      }
+    );
     setTestPrintStatus({
       loading: false,
       success: res.success,
@@ -264,6 +274,70 @@ export const AdminSettings: React.FC = () => {
             </div>
           </div>
 
+          {/* Setup Mode Selector (Tablet/Mobile vs Windows PC) */}
+          <div className="space-y-2">
+            <span className="text-xs font-extrabold text-stone-700 uppercase tracking-wider block">
+              Device Setup Type
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setProfile({ ...profile, printerMode: 'tablet_mobile' })}
+                className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                  (profile.printerMode || 'tablet_mobile') === 'tablet_mobile'
+                    ? 'bg-amber-50/90 border-amber-400 shadow-2xs ring-1 ring-amber-400/40'
+                    : 'bg-stone-50/60 border-stone-200 hover:bg-stone-100/70'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    (profile.printerMode || 'tablet_mobile') === 'tablet_mobile'
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-stone-200 text-stone-600'
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-xs font-extrabold text-stone-900 block">
+                    Tablet & Mobile Only (No PC)
+                  </span>
+                  <span className="text-[10px] text-stone-500 block mt-0.5">
+                    Recommended: Direct Wi-Fi printing via RawBT / Tablet browser
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setProfile({ ...profile, printerMode: 'pc_bridge' })}
+                className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                  profile.printerMode === 'pc_bridge'
+                    ? 'bg-amber-50/90 border-amber-400 shadow-2xs ring-1 ring-amber-400/40'
+                    : 'bg-stone-50/60 border-stone-200 hover:bg-stone-100/70'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    profile.printerMode === 'pc_bridge'
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-stone-200 text-stone-600'
+                  }`}
+                >
+                  <Monitor className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-xs font-extrabold text-stone-900 block">
+                    Windows PC Bridge
+                  </span>
+                  <span className="text-[10px] text-stone-500 block mt-0.5">
+                    Uses local PC script (start-wifi-printer.bat) on port 8080
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Network / Bridge Configuration */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -271,7 +345,7 @@ export const AdminSettings: React.FC = () => {
                 <Server className="w-3.5 h-3.5 text-stone-500" />
                 <span>Wi-Fi / LAN Network Configuration (Port 9100)</span>
               </span>
-              <span className="text-[11px] text-stone-400 font-medium">Optional for direct network ESC/POS</span>
+              <span className="text-[11px] text-stone-400 font-medium">TVS RP 3230 Wi-Fi IP</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -288,7 +362,7 @@ export const AdminSettings: React.FC = () => {
                   className="w-full px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono font-bold text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-xs"
                 />
                 <span className="text-[10px] text-stone-400 block">
-                  Wi-Fi or LAN IP assigned to your TVS printer
+                  Wi-Fi IP printed on TVS self-test slip
                 </span>
               </div>
 
@@ -309,22 +383,24 @@ export const AdminSettings: React.FC = () => {
                 </span>
               </div>
 
-              <div className="sm:col-span-2 bg-stone-50/70 border border-stone-200 p-3 rounded-xl space-y-1">
-                <label className="block text-stone-700 font-bold flex items-center gap-1.5">
-                  <Server className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Local Print Bridge Server URL</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="http://localhost:8080"
-                  value={profile.printBridgeUrl || 'http://localhost:8080'}
-                  onChange={(e) => setProfile({ ...profile, printBridgeUrl: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-xs"
-                />
-                <span className="text-[10px] text-stone-400 block">
-                  Local bridge on this PC (started with <code className="bg-stone-200 px-1 py-0.5 rounded text-[10px] text-stone-700 font-mono">start-wifi-printer.bat</code>)
-                </span>
-              </div>
+              {profile.printerMode === 'pc_bridge' && (
+                <div className="sm:col-span-2 bg-stone-50/70 border border-stone-200 p-3 rounded-xl space-y-1">
+                  <label className="block text-stone-700 font-bold flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Local Print Bridge Server URL</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="http://localhost:8080"
+                    value={profile.printBridgeUrl || 'http://localhost:8080'}
+                    onChange={(e) => setProfile({ ...profile, printBridgeUrl: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-stone-300 rounded-lg font-mono text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-xs"
+                  />
+                  <span className="text-[10px] text-stone-400 block">
+                    Local bridge on PC (started with <code className="bg-stone-200 px-1 py-0.5 rounded text-[10px] text-stone-700 font-mono">start-wifi-printer.bat</code>)
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -376,7 +452,7 @@ export const AdminSettings: React.FC = () => {
             >
               <div className="flex items-center gap-2 text-stone-900 font-extrabold text-xs">
                 <Info className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Quick Setup Guide: How to connect TVS RP 3230 (USB & Wi-Fi)</span>
+                <span>Quick Setup Guide: Tablet & Mobile Wi-Fi Printing (No PC Required)</span>
               </div>
               <div className="flex items-center gap-1.5 text-stone-500 text-[11px] font-bold">
                 <span>{showIpGuide ? 'Hide Steps' : 'View Steps'}</span>
@@ -387,31 +463,31 @@ export const AdminSettings: React.FC = () => {
             {showIpGuide && (
               <div className="p-4 pt-1 border-t border-stone-200/70 space-y-3 text-xs bg-white">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  {/* Method A: USB Cable */}
+                  {/* Method A: Counter Tablet + Waiter Mobiles */}
                   <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
                     <div className="flex items-center gap-2 font-extrabold text-amber-950 text-xs">
-                      <Cable className="w-4 h-4 text-amber-700" />
-                      <span>Method 1: USB Cable (Easiest & Most Reliable)</span>
+                      <Smartphone className="w-4 h-4 text-amber-700" />
+                      <span>Option 1: Counter Tablet + Waiter Mobiles (No PC)</span>
                     </div>
                     <ol className="list-decimal list-inside space-y-1 text-[11px] text-amber-900/90 leading-relaxed pl-1">
-                      <li>Connect the printer to this PC using the USB cable.</li>
-                      <li>Install TVS Windows Driver & set as <strong>Default Printer</strong>.</li>
-                      <li>Double-click <code className="bg-amber-100/80 px-1 py-0.5 rounded font-mono text-[10px] text-amber-900 font-bold">launch-pos-silent-print.bat</code> to open Chrome in Silent Kiosk mode.</li>
-                      <li>Turn <strong>Kitchen Auto-Print Station Mode ON</strong> above. That's all!</li>
+                      <li>On the <strong>Counter Android Tablet</strong>, install free <strong>RawBT</strong> app from Play Store.</li>
+                      <li>In RawBT Settings: choose <strong>Network / Wi-Fi</strong>, enter TVS printer IP & Port <strong>9100</strong>, and turn ON <strong>WebSocket Server (40213) / Background Service</strong>.</li>
+                      <li>Open this live website on the Counter Tablet & turn <strong>Kitchen Auto-Print Station Mode ON</strong> above.</li>
+                      <li>Now any waiter on their mobile places an order — the Counter Tablet auto-prints it via Wi-Fi!</li>
                     </ol>
                   </div>
 
-                  {/* Method B: Wi-Fi / Ethernet */}
+                  {/* Method B: Direct Print from Any Waiter Mobile / Tablet */}
                   <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 space-y-2">
                     <div className="flex items-center gap-2 font-extrabold text-stone-900 text-xs">
                       <Wifi className="w-4 h-4 text-stone-700" />
-                      <span>Method 2: Wi-Fi / LAN Network (Port 9100)</span>
+                      <span>Option 2: Direct Print from Any Waiter Mobile</span>
                     </div>
                     <ol className="list-decimal list-inside space-y-1 text-[11px] text-stone-700 leading-relaxed pl-1">
-                      <li>Connect printer to router via LAN cable or Wi-Fi.</li>
-                      <li>Find IP: Turn printer <strong>OFF</strong>, hold <strong>FEED</strong>, turn <strong>ON</strong>; release after 2 beeps to print self-test slip.</li>
-                      <li>Enter that IP above and click <strong>Save Printer</strong>.</li>
-                      <li>Double-click <code className="bg-stone-200 px-1 py-0.5 rounded font-mono text-[10px] text-stone-800 font-bold">start-wifi-printer.bat</code> on this PC.</li>
+                      <li>Find Printer IP: Turn printer <strong>OFF</strong>, hold <strong>FEED</strong>, turn <strong>ON</strong>; release after 2 beeps.</li>
+                      <li>Install <strong>RawBT</strong> on the waiter's Android phone/tablet & set TVS Wi-Fi IP (`9100`).</li>
+                      <li>In the order payment popup, turn <strong>Direct Thermal Print ON</strong> once.</li>
+                      <li>Every tap on <strong>CONFIRM PAYMENT & SEND TO KITCHEN</strong> prints directly over Wi-Fi!</li>
                     </ol>
                   </div>
                 </div>

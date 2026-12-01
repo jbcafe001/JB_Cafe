@@ -266,4 +266,5 @@ export interface CafeSettings {
   printBridgeUrl?: string;
   printerEnabled?: boolean;
   printerModel?: string;
+  printerMode?: 'tablet_mobile' | 'pc_bridge';
 }

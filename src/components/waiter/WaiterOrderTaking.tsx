@@ -24,7 +24,7 @@ import {
 import { useModalClose } from '../../hooks/useModalClose';
 import { getMenuItemImage } from '../../utils/menuImages';
 import { downloadKotPdf, printKotTicket, KotData } from '../../utils/kotGenerator';
-import { sendKotToWifiPrinter } from '../../utils/wifiPrint';
+import { sendKotToWifiPrinter, isMobileOrTabletDevice } from '../../utils/wifiPrint';
 
 interface WaiterOrderTakingProps {
   table: Table;
@@ -87,7 +87,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   onOrderSent,
   selectedBrand = 'JB Cafe',
 }) => {
-  const { menuItems, createOrder, currentUser, addItemsToOrder, stockItems, settings } = useCafe();
+  const { menuItems, createOrder, currentUser, addItemsToOrder, stockItems, settings, markOrderPrinted } = useCafe();
 
   const [selectedCategory, setSelectedCategory] = useState<MenuItemCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -255,24 +255,45 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
     setLastKotData(kotData);
 
-    // 1. Send directly to TVS RP 3230 thermal printer if configured
-    if (settings?.printerIp) {
+    const createdList = Array.isArray(created) ? created : [created];
+    const effectiveMode = settings?.printerMode || 'tablet_mobile';
+
+    // 1. Download KOT PDF (kept intact as requested)
+    downloadKotPdf(kotData, false);
+
+    // 2. If Direct Thermal Print toggle is ON on this mobile/tablet/PC, print directly now
+    if (autoPrintKot) {
+      createdList.forEach((ord) => ord?.id && markOrderPrinted(ord.id));
+
+      sendKotToWifiPrinter(
+        kotData,
+        settings?.printBridgeUrl,
+        settings?.printerIp,
+        settings?.printerPort,
+        {
+          printerMode: effectiveMode,
+          allowRawBtDeepLink: true,
+        }
+      )
+        .then((res) => {
+          if (!res.success && res.fallbackToBrowser) {
+            printKotTicket(kotData);
+          }
+        })
+        .catch(() => {
+          printKotTicket(kotData);
+        });
+    } else if (!isMobileOrTabletDevice() && settings?.printerIp && effectiveMode === 'pc_bridge') {
+      // Desktop PC Bridge mode (silent)
       sendKotToWifiPrinter(
         kotData,
         settings.printBridgeUrl,
         settings.printerIp,
-        settings.printerPort
+        settings.printerPort,
+        { printerMode: 'pc_bridge' }
       ).catch((err) => {
         console.warn('TVS RP 3230 printer bridge unreachable:', err);
       });
-    }
-
-    // 2. Download KOT PDF (kept intact as requested)
-    downloadKotPdf(kotData, false);
-
-    // 3. If local kiosk auto-print is enabled, trigger browser print
-    if (autoPrintKot) {
-      printKotTicket(kotData);
     }
 
     setShowPaymentModal(false);
@@ -313,7 +334,24 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
               <button
                 type="button"
-                onClick={() => printKotTicket(lastKotData)}
+                onClick={() => {
+                  sendKotToWifiPrinter(
+                    lastKotData,
+                    settings?.printBridgeUrl,
+                    settings?.printerIp,
+                    settings?.printerPort,
+                    {
+                      printerMode: settings?.printerMode || 'tablet_mobile',
+                      allowRawBtDeepLink: true,
+                    }
+                  )
+                    .then((res) => {
+                      if (!res.success && res.fallbackToBrowser) {
+                        printKotTicket(lastKotData);
+                      }
+                    })
+                    .catch(() => printKotTicket(lastKotData));
+                }}
                 className="px-3.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold rounded-xl border border-stone-300 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5 text-stone-600" />
@@ -763,7 +801,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                   <Printer className="w-4 h-4 text-stone-600" />
                   <div>
                     <span className="text-xs font-bold text-stone-800 block">Direct Thermal Print</span>
-                    <span className="text-[10px] text-stone-500 block">Auto-print KOT (Kiosk POS Mode)</span>
+                    <span className="text-[10px] text-stone-500 block">Print directly on TVS RP 3230 (Mobile RawBT / Browser)</span>
                   </div>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">

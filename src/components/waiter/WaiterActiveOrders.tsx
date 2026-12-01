@@ -148,15 +148,22 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                               date: order.date,
                               time: order.createdAt,
                             };
-                            if (settings?.printerIp) {
-                              sendKotToWifiPrinter(
-                                kotData,
-                                settings.printBridgeUrl,
-                                settings.printerIp,
-                                settings.printerPort
-                              ).catch(() => {});
-                            }
-                            printKotTicket(kotData);
+                            sendKotToWifiPrinter(
+                              kotData,
+                              settings?.printBridgeUrl,
+                              settings?.printerIp,
+                              settings?.printerPort,
+                              {
+                                printerMode: settings?.printerMode || 'tablet_mobile',
+                                allowRawBtDeepLink: true,
+                              }
+                            )
+                              .then((res) => {
+                                if (!res.success && res.fallbackToBrowser) {
+                                  printKotTicket(kotData);
+                                }
+                              })
+                              .catch(() => printKotTicket(kotData));
                           }}
                           className="p-1 rounded-md text-stone-400 hover:text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer"
                         >
