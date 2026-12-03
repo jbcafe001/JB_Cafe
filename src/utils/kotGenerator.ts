@@ -63,47 +63,53 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
     });
   const notes = data.notes?.trim() || '';
 
-  // 1. Pre-measure height using a temporary doc to achieve exact fit
+  // 1. Pre-measure height using a temporary doc to achieve exact tight fit
   const measureDoc = new jsPDF({ unit: 'mm', format: [80, 1000] });
-  measureDoc.setFont('helvetica', 'normal');
-  measureDoc.setFontSize(9.5);
+  measureDoc.setFont('helvetica', 'bold');
+  measureDoc.setFontSize(11.5);
 
-  let calcY = 8;
-  calcY += 5;   // Brand
-  calcY += 6.5; // Badge
-  calcY += 4.5; // Solid line gap
-  calcY += 5.5; // Table name
-  calcY += 4.5; // Date & Time
-  calcY += 4.5; // Name
-  calcY += 4;   // Dashed line
-  calcY += 2.5; // ITEM & QTY header
-  calcY += 4;   // Solid line gap
+  let calcY = 5;  // Compact top margin
+  calcY += 5.5;   // Brand
+  calcY += 6.5;   // Badge
+  calcY += 4;     // Solid line gap
+  calcY += 6.5;   // Table name
+  calcY += 4.5;   // Date & Time
+  calcY += 4.5;   // Name
+  calcY += 3.5;   // Dashed line
+  calcY += 3;     // ITEM & QTY header
+  calcY += 4;     // Solid line gap
 
   data.items.forEach((item) => {
-    const nameLines = measureDoc.splitTextToSize(item.name, 50);
-    calcY += nameLines.length * 4.2;
+    measureDoc.setFont('helvetica', 'bold');
+    measureDoc.setFontSize(11.5);
+    const nameLines = measureDoc.splitTextToSize(item.name, 56);
+    calcY += nameLines.length * 4.8;
     if (item.notes) {
-      const noteLines = measureDoc.splitTextToSize(`* ${item.notes}`, 50);
-      calcY += noteLines.length * 3.5;
+      measureDoc.setFont('helvetica', 'bolditalic');
+      measureDoc.setFontSize(9.5);
+      const noteLines = measureDoc.splitTextToSize(`* ${item.notes}`, 56);
+      calcY += noteLines.length * 4;
     }
     calcY += 1.5;
   });
 
-  calcY += 1;   // Pre-divider gap
-  calcY += 4;   // Dashed divider gap
-  calcY += 3.5; // Totals summary
-  calcY += 4;   // Solid divider gap
+  calcY += 1;     // Pre-divider gap
+  calcY += 3.5;   // Dashed divider gap
+  calcY += 4;     // Totals summary
+  calcY += 3.5;   // Solid divider gap
 
   if (notes) {
-    const wrappedNotes = measureDoc.splitTextToSize(notes, 62);
-    const boxHeight = 6 + wrappedNotes.length * 4;
-    calcY += boxHeight + 4;
-    calcY += 3.5;
+    measureDoc.setFont('helvetica', 'bold');
+    measureDoc.setFontSize(11);
+    const wrappedNotes = measureDoc.splitTextToSize(notes, 66);
+    const boxHeight = 6.5 + wrappedNotes.length * 4.5;
+    calcY += boxHeight + 3.5;
+    calcY += 3;
   }
 
-  calcY += 4;   // SEND TO KITCHEN
-  calcY += 4.5; // Printed timestamp
-  calcY += 7;   // Clean bottom padding
+  calcY += 4;     // SEND TO KITCHEN
+  calcY += 4;     // Printed timestamp
+  calcY += 3;     // Minimal bottom padding
 
   const totalHeight = Math.ceil(calcY);
 
@@ -112,82 +118,79 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
     format: [80, totalHeight],
   });
 
-  const leftX = 6;
-  const rightX = 74;
+  const leftX = 4;
+  const rightX = 76;
   const centerX = 40;
-  let y = 8;
+  let y = 5;
 
-  // Helper: Draw Dashed Divider
+  // Helper: Draw Dashed Divider (pure black for sharp 203 DPI thermal output)
   const drawDashedDivider = (currY: number) => {
-    doc.setDrawColor(120, 120, 120);
-    doc.setLineWidth(0.3);
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.35);
     (doc as any).setLineDashPattern([1.5, 1], 0);
     doc.line(leftX, currY, rightX, currY);
     (doc as any).setLineDashPattern([], 0);
   };
 
   // Helper: Draw Solid Divider
-  const drawSolidDivider = (currY: number, width: number = 0.35) => {
-    doc.setDrawColor(50, 50, 50);
+  const drawSolidDivider = (currY: number, width: number = 0.45) => {
+    doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(width);
     (doc as any).setLineDashPattern([], 0);
     doc.line(leftX, currY, rightX, currY);
   };
 
   // 1. BRAND & TICKET HEADER
-  doc.setTextColor(20, 20, 20);
+  doc.setTextColor(0, 0, 0);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
+  doc.setFontSize(15);
   doc.text(brandName, centerX, y, { align: 'center' });
-  y += 5;
+  y += 5.5;
 
   // Badge: KITCHEN ORDER TICKET (KOT)
-  doc.setFillColor(30, 30, 30);
-  doc.roundedRect(centerX - 28, y - 3.5, 56, 6, 1, 1, 'F');
+  doc.setFillColor(0, 0, 0);
+  doc.roundedRect(centerX - 30, y - 3.8, 60, 6.2, 1, 1, 'F');
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('KITCHEN ORDER TICKET (KOT)', centerX, y + 0.8, { align: 'center' });
+  doc.text('KITCHEN ORDER TICKET (KOT)', centerX, y + 0.6, { align: 'center' });
   y += 6.5;
 
   drawSolidDivider(y);
-  y += 4.5;
+  y += 4;
 
-  // 2. TABLE & CUSTOMER INFO (Order, Waiter, and Payment removed as requested)
+  // 2. TABLE & CUSTOMER INFO
   doc.setTextColor(0, 0, 0);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
+  doc.setFontSize(18);
   doc.text(tableName.toUpperCase(), centerX, y, { align: 'center' });
-  y += 5.5;
+  y += 6.5;
 
   // Date & Time (One single clean line)
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
   doc.text(`Date: ${formattedDate}`, leftX, y);
   doc.text(`Time: ${timeStr}`, rightX, y, { align: 'right' });
   y += 4.5;
 
-  // Customer Name
+  // Customer Name (Pure black bold for high contrast)
   doc.setFont('helvetica', 'bold');
-  doc.text('Name: ', leftX, y);
-  const nameLabelWidth = doc.getTextWidth('Name: ');
-  doc.setTextColor(180, 83, 9); // Amber-800
-  doc.text(customerName, leftX + nameLabelWidth, y);
-  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(10.5);
+  doc.text(`Name: ${customerName}`, leftX, y);
   y += 4.5;
 
   drawDashedDivider(y);
-  y += 4;
+  y += 3.5;
 
   // 3. ITEMS HEADER
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(40, 40, 40);
+  doc.setFontSize(10.5);
+  doc.setTextColor(0, 0, 0);
   doc.text('ITEM', leftX, y);
   doc.text('QTY', rightX, y, { align: 'right' });
-  y += 2.5;
+  y += 3;
 
-  drawSolidDivider(y, 0.25);
+  drawSolidDivider(y, 0.4);
   y += 4;
 
   // 4. ITEMS LIST
@@ -196,26 +199,26 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
     totalQty += item.quantity;
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(20, 20, 20);
+    doc.setFontSize(11.5);
+    doc.setTextColor(0, 0, 0);
 
-    const nameLines = doc.splitTextToSize(item.name, 50);
+    const nameLines = doc.splitTextToSize(item.name, 56);
     doc.text(nameLines, leftX, y);
 
     // Qty on the right aligned with first line of item name
-    doc.setFontSize(11);
+    doc.setFontSize(13);
     doc.setFont('helvetica', 'bold');
     doc.text(String(item.quantity), rightX, y, { align: 'right' });
 
-    y += nameLines.length * 4.2;
+    y += nameLines.length * 4.8;
 
     if (item.notes) {
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(8);
-      doc.setTextColor(100, 100, 100);
-      const noteLines = doc.splitTextToSize(`* ${item.notes}`, 50);
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(9.5);
+      doc.setTextColor(0, 0, 0);
+      const noteLines = doc.splitTextToSize(`* ${item.notes}`, 56);
       doc.text(noteLines, leftX + 2, y);
-      y += noteLines.length * 3.5;
+      y += noteLines.length * 4;
     }
 
     y += 1.5;
@@ -223,54 +226,54 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
 
   y += 1;
   drawDashedDivider(y);
-  y += 4;
+  y += 3.5;
 
   // 5. TOTALS SUMMARY
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(30, 30, 30);
+  doc.setFontSize(10.5);
+  doc.setTextColor(0, 0, 0);
   doc.text(`Total Items: ${data.items.length}`, leftX, y);
   doc.text(`Total Qty: ${totalQty}`, rightX, y, { align: 'right' });
-  y += 3.5;
-
-  drawSolidDivider(y, 0.3);
   y += 4;
+
+  drawSolidDivider(y, 0.4);
+  y += 3.5;
 
   // 6. SPECIAL NOTES (Customer notes / kitchen instructions)
   if (notes) {
-    const wrappedNotes = doc.splitTextToSize(notes, 62);
-    const boxHeight = 6 + wrappedNotes.length * 4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    const wrappedNotes = doc.splitTextToSize(notes, 66);
+    const boxHeight = 6.5 + wrappedNotes.length * 4.5;
 
-    doc.setFillColor(248, 248, 248);
-    doc.setDrawColor(180, 180, 180);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(leftX, y, rightX - leftX, boxHeight, 1.5, 1.5, 'FD');
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(leftX, y, rightX - leftX, boxHeight, 1.5, 1.5, 'D');
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(180, 83, 9);
-    doc.text('NOTES / SPECIAL INSTRUCTIONS:', leftX + 3, y + 4);
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text('NOTES / SPECIAL INSTRUCTIONS:', leftX + 2.5, y + 4.2);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(20, 20, 20);
-    doc.text(wrappedNotes, leftX + 3, y + 8);
+    doc.setFontSize(11);
+    doc.text(wrappedNotes, leftX + 2.5, y + 8.5);
 
-    y += boxHeight + 4;
+    y += boxHeight + 3.5;
     drawDashedDivider(y);
-    y += 3.5;
+    y += 3;
   }
 
   // 7. FOOTER
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(60, 60, 60);
+  doc.setFontSize(10.5);
+  doc.setTextColor(0, 0, 0);
   doc.text('*** SEND TO KITCHEN ***', centerX, y, { align: 'center' });
   y += 4;
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(120, 120, 120);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(0, 0, 0);
   doc.text(`Printed: ${formattedDate} ${timeStr}`, centerX, y, { align: 'center' });
 
   return doc;
@@ -343,19 +346,19 @@ export function generateKotPrintHtml(data: KotData): string {
   <title>KOT - ${escapeHtml(tableName)}</title>
   <style>
     @page {
-      size: 80mm 297mm;
+      size: 80mm auto;
       margin: 0;
     }
     @media print {
       @page {
-        size: 80mm 297mm;
+        size: 80mm auto;
         margin: 0;
       }
       html, body {
         width: 80mm !important;
         max-width: 80mm !important;
         margin: 0 !important;
-        padding: 3mm 4mm !important;
+        padding: 1.5mm 2.5mm !important;
         background: #fff !important;
         color: #000 !important;
         -webkit-print-color-adjust: exact !important;
@@ -369,67 +372,73 @@ export function generateKotPrintHtml(data: KotData): string {
       -webkit-font-smoothing: antialiased;
     }
     body {
-      width: 78mm;
+      width: 100%;
       max-width: 80mm;
       margin: 0 auto;
-      padding: 3mm 4mm;
+      padding: 1.5mm 2.5mm;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       color: #000;
       background: #fff;
-      font-size: 12px;
-      line-height: 1.35;
+      font-size: 15px;
+      line-height: 1.28;
     }
     .header-brand {
-      font-size: 15px;
+      font-size: 18px;
       font-weight: 900;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
       text-transform: uppercase;
       text-align: center;
-      margin-bottom: 3px;
+      color: #000;
+      margin-bottom: 2px;
     }
     .kot-badge {
       display: table;
-      background: #111;
+      background: #000;
       color: #fff !important;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 10px;
       border-radius: 3px;
       letter-spacing: 0.5px;
-      margin: 3px auto 5px auto;
+      margin: 2px auto 4px auto;
       text-align: center;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .divider-solid {
-      border-top: 1.5px solid #111;
-      margin: 5px 0;
+      border-top: 2px solid #000;
+      margin: 4px 0;
     }
     .divider-dashed {
-      border-top: 1px dashed #666;
-      margin: 5px 0;
+      border-top: 1.5px dashed #000;
+      margin: 4px 0;
     }
     .table-title {
-      font-size: 18px;
+      font-size: 24px;
       font-weight: 900;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       text-align: center;
-      margin: 3px 0 4px 0;
+      color: #000;
+      margin: 2px 0 3px 0;
     }
     .meta-row {
       display: flex;
       justify-content: space-between;
-      font-size: 11px;
-      margin-bottom: 3px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #000;
+      margin-bottom: 2px;
     }
     .customer-row {
-      font-size: 11.5px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #000;
       margin-bottom: 2px;
     }
     .customer-name {
-      font-weight: 800;
-      color: #b45309;
+      font-weight: 900;
+      color: #000;
     }
     .items-table {
       width: 100%;
@@ -437,75 +446,85 @@ export function generateKotPrintHtml(data: KotData): string {
       margin-top: 2px;
     }
     .items-table th {
-      font-size: 11px;
-      font-weight: 800;
+      font-size: 13.5px;
+      font-weight: 900;
       padding: 3px 0;
       text-transform: uppercase;
-      border-bottom: 1px solid #222;
+      color: #000;
+      border-bottom: 2px solid #000;
     }
     .items-table td {
       padding: 4px 0;
       vertical-align: top;
-      border-bottom: 1px solid #f0f0f0;
+      border-bottom: 1px dashed #999;
+    }
+    .items-table tbody tr:last-child td {
+      border-bottom: none;
     }
     .item-name {
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 800;
+      color: #000;
+      line-height: 1.25;
       word-break: break-word;
-      padding-right: 8px;
+      padding-right: 6px;
     }
     .item-notes {
-      font-size: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
       font-style: italic;
-      color: #555;
-      margin-top: 1px;
+      color: #000;
+      margin-top: 2px;
     }
     .item-qty {
-      font-size: 14px;
+      font-size: 19px;
       font-weight: 900;
+      color: #000;
       text-align: right;
       white-space: nowrap;
-      width: 32px;
+      width: 40px;
     }
     .summary-row {
       display: flex;
       justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 800;
+      font-size: 14.5px;
+      font-weight: 900;
+      color: #000;
       padding: 2px 0;
     }
     .notes-box {
-      border: 1px solid #888;
-      background: #f7f7f7;
-      padding: 6px;
+      border: 1.5px solid #000;
+      background: #fff;
+      padding: 5px;
       border-radius: 3px;
-      margin: 5px 0;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+      margin: 4px 0;
     }
     .notes-label {
-      font-size: 9.5px;
-      font-weight: 800;
-      color: #b45309;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #000;
       text-transform: uppercase;
       margin-bottom: 2px;
     }
     .notes-text {
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #000;
       word-break: break-word;
     }
     .footer-title {
       text-align: center;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 900;
+      color: #000;
+      letter-spacing: 0.4px;
+      margin-top: 4px;
     }
     .footer-time {
       text-align: center;
-      font-size: 9.5px;
-      color: #666;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #000;
       margin-top: 2px;
     }
   </style>
@@ -550,7 +569,7 @@ export function generateKotPrintHtml(data: KotData): string {
   ${notesSection}
 
   <div class="footer-title">*** SEND TO KITCHEN ***</div>
-  <div class="footer-sub">Printed: ${escapeHtml(formattedDate)} ${escapeHtml(timeStr)}</div>
+  <div class="footer-time">Printed: ${escapeHtml(formattedDate)} ${escapeHtml(timeStr)}</div>
 </body>
 </html>`;
 }

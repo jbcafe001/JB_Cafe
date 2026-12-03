@@ -8,9 +8,10 @@ const CMD = {
   ALIGN_CENTER: [0x1b, 0x61, 0x01], // ESC a 1
   ALIGN_RIGHT: [0x1b, 0x61, 0x02], // ESC a 2
   TEXT_NORMAL: [0x1d, 0x21, 0x00], // GS ! 0x00
+  TEXT_DOUBLE_HEIGHT: [0x1d, 0x21, 0x01], // GS ! 0x01 (1x width, 2x height)
+  TEXT_DOUBLE: [0x1d, 0x21, 0x11], // GS ! 0x11 (2x width + 2x height)
   TEXT_BOLD_ON: [0x1b, 0x45, 0x01], // ESC E 1
   TEXT_BOLD_OFF: [0x1b, 0x45, 0x00], // ESC E 0
-  TEXT_DOUBLE: [0x1d, 0x21, 0x11], // GS ! 0x11 (2x width + 2x height)
   INVERT_ON: [0x1d, 0x42, 0x01], // GS B 1
   INVERT_OFF: [0x1d, 0x42, 0x00], // GS B 0
   FEED_LINES: (n: number) => [0x1b, 0x64, n], // ESC d n
@@ -136,16 +137,33 @@ export function buildKotEscPosBytes(data: KotData): Uint8Array {
     .cmd(CMD.TEXT_BOLD_OFF)
     .text(makeDivider('-'));
 
-  // Items
+  // Items (2x height + bold for instant readability in kitchen)
   let totalQty = 0;
   (data.items || []).forEach((item) => {
     const qty = item.quantity || 1;
     totalQty += qty;
-    b.cmd(CMD.TEXT_BOLD_ON)
-      .text(padLine(item.name || 'Item', `x ${qty}`))
-      .cmd(CMD.TEXT_BOLD_OFF);
+    const itemName = sanitizeAscii(item.name || 'Item');
+    const qtyLabel = `x ${qty}`;
+    const maxNameWidth = LINE_WIDTH - qtyLabel.length - 2;
+
+    b.cmd(CMD.TEXT_DOUBLE_HEIGHT).cmd(CMD.TEXT_BOLD_ON);
+    if (itemName.length <= maxNameWidth) {
+      b.text(padLine(itemName, qtyLabel));
+    } else {
+      // Wrap long names cleanly while aligning QTY on the first line
+      const firstLine = itemName.slice(0, maxNameWidth);
+      const rest = itemName.slice(maxNameWidth).trim();
+      b.text(padLine(firstLine, qtyLabel));
+      if (rest) {
+        b.text(`${rest}\n`);
+      }
+    }
+    b.cmd(CMD.TEXT_NORMAL).cmd(CMD.TEXT_BOLD_OFF);
+
     if (item.notes) {
-      b.text(`  * Note: ${sanitizeAscii(item.notes)}\n`);
+      b.cmd(CMD.TEXT_BOLD_ON)
+        .text(`  * Note: ${sanitizeAscii(item.notes)}\n`)
+        .cmd(CMD.TEXT_BOLD_OFF);
     }
   });
 
@@ -157,24 +175,26 @@ export function buildKotEscPosBytes(data: KotData): Uint8Array {
     .cmd(CMD.TEXT_BOLD_OFF)
     .text(makeDivider('='));
 
-  // Notes
+  // Notes (2x height + bold so kitchen never misses special instructions)
   if (notes) {
     b.cmd(CMD.TEXT_BOLD_ON)
       .text('*** SPECIAL INSTRUCTIONS ***\n')
-      .cmd(CMD.TEXT_BOLD_OFF)
+      .cmd(CMD.TEXT_DOUBLE_HEIGHT)
       .text(`${sanitizeAscii(notes)}\n`)
+      .cmd(CMD.TEXT_NORMAL)
+      .cmd(CMD.TEXT_BOLD_OFF)
       .text(makeDivider('-'));
   }
 
-  // Footer
+  // Footer (compact spacing)
   b.cmd(CMD.ALIGN_CENTER)
     .cmd(CMD.TEXT_BOLD_ON)
     .text('*** SEND TO KITCHEN ***\n')
     .cmd(CMD.TEXT_BOLD_OFF)
     .text(`Printed: ${dateStr} ${timeStr}\n`);
 
-  // Feed, Auto-Cut & Kitchen Buzzer
-  b.cmd(CMD.FEED_LINES(4)).cmd(CMD.FULL_CUT).cmd(CMD.BEEP);
+  // Minimal 2-line feed before auto-cut to save paper + Kitchen Buzzer
+  b.cmd(CMD.FEED_LINES(2)).cmd(CMD.FULL_CUT).cmd(CMD.BEEP);
 
   return b.build();
 }
