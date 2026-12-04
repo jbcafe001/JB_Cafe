@@ -33,31 +33,37 @@ export const AdminUsers: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      if (editingUserId) {
-        await updateUser(editingUserId, {
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim() || undefined,
-          role,
-          ...( ['waiter', 'others'].includes(role) ? { brand } : { brand: undefined } ),
-        });
-      } else {
-        await addUser({
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim() || undefined,
-          role,
-          status: 'active',
-          ...( ['waiter', 'others'].includes(role) ? { brand } : { brand: undefined } ),
-        }, password);
-      }
+      const trimmedPhone = phone.trim();
+      const brandPayload = ['waiter', 'others'].includes(role) ? { brand } : { brand: undefined };
 
-      setName('');
-      setEmail('');
-      setPassword('');
-      setPhone('');
-      setEditingUserId(null);
-      setShowAddModal(false);
+      const ok = editingUserId
+        ? await updateUser(editingUserId, {
+            name: name.trim(),
+            email: email.trim(),
+            phone: trimmedPhone || undefined,
+            role,
+            ...brandPayload,
+          })
+        : await addUser(
+            {
+              name: name.trim(),
+              email: email.trim(),
+              ...(trimmedPhone ? { phone: trimmedPhone } : {}),
+              role,
+              status: 'active',
+              ...(['waiter', 'others'].includes(role) ? { brand } : {}),
+            },
+            password
+          );
+
+      if (ok) {
+        setName('');
+        setEmail('');
+        setPassword('');
+        setPhone('');
+        setEditingUserId(null);
+        setShowAddModal(false);
+      }
     } finally {
       setIsSubmitting(false);
     }

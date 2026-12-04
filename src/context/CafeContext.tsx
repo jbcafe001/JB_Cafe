@@ -25,7 +25,7 @@ import {
 } from '../types';
 import { INITIAL_USERS } from '../data/initialData';
 import { db, registerNewUser } from '../firebase';
-import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { getCafeBusinessDate, getCafeOrderPrefix } from '../utils/dateUtils';
 import { getCategoryImageUrl, getMenuItemImage, getOrderItemImage } from '../utils/menuImages';
 import { printKotTicket, KotData } from '../utils/kotGenerator';
@@ -116,8 +116,8 @@ interface CafeContextType {
   updateTable: (id: string, updates: Partial<Table>) => void;
 
   // User Management
-  addUser: (user: Omit<User, 'id'>, password?: string) => void;
-  updateUser: (id: string, updates: Partial<User>) => void;
+  addUser: (user: Omit<User, 'id'>, password?: string) => Promise<boolean>;
+  updateUser: (id: string, updates: Partial<User>) => Promise<boolean>;
   deleteUser: (id: string) => void;
   toggleUserStatus: (id: string) => void;
 
@@ -1380,7 +1380,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // User Management
-  const addUser = async (usr: Omit<User, 'id'>, password?: string) => {
+  const addUser = async (usr: Omit<User, 'id'>, password?: string): Promise<boolean> => {
     try {
       // First, create the user in Firebase Auth using the secondary app
       // This assigns them the provided password (or default "password123") without logging the current admin out!
@@ -1391,12 +1391,20 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: uid,
         requiresPasswordChange: true, // Force password change on first login
       };
-      await setDoc(doc(db, 'users', newUser.id), newUser);
+
+      // Firestore rejects undefined values — omit any undefined optional fields (e.g. optional phone, brand)
+      const cleanUser = Object.fromEntries(
+        Object.entries(newUser).filter(([, v]) => v !== undefined)
+      );
+
+      await setDoc(doc(db, 'users', newUser.id), cleanUser);
       addNotification(`New team member added: ${newUser.name} (${newUser.role})`, 'admin');
       addToast(`User "${newUser.name}" added successfully!`, 'success');
+      return true;
     } catch (err: any) {
       console.error(err);
       addToast(err.message || 'Failed to add user', 'error');
+      return false;
     }
   };
 
@@ -1409,13 +1417,20 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const updateUser = async (id: string, updates: Partial<User>) => {
+  const updateUser = async (id: string, updates: Partial<User>): Promise<boolean> => {
     try {
-      await updateDoc(doc(db, 'users', id), updates);
+      // Convert any explicit undefined optional fields into Firestore deleteField()
+      const sanitizedUpdates: Record<string, any> = {};
+      Object.entries(updates).forEach(([key, value]) => {
+        sanitizedUpdates[key] = value === undefined ? deleteField() : value;
+      });
+      await updateDoc(doc(db, 'users', id), sanitizedUpdates);
       addToast(`User updated successfully!`, 'success');
+      return true;
     } catch (err: any) {
       console.error(err);
       addToast(`Failed to update user: ${err.message}`, 'error');
+      return false;
     }
   };
 
