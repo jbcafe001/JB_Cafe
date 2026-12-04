@@ -617,18 +617,25 @@ export function printKotTicket(data: KotData): void {
 
     // Short delay for the iframe DOM to finish layout before opening the print dialog
     setTimeout(() => {
+      const cleanup = () => {
+        try {
+          iframe.remove();
+        } catch (_) {}
+      };
+
       try {
+        if (iframe.contentWindow) {
+          iframe.contentWindow.onafterprint = () => {
+            setTimeout(cleanup, 1000);
+          };
+        }
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch (printErr) {
         console.error('Failed to trigger KOT print dialog:', printErr);
       } finally {
-        // Clean up the iframe after printing is dismissed or done
-        setTimeout(() => {
-          try {
-            iframe.remove();
-          } catch (_) {}
-        }, 5000);
+        // Keep iframe alive long enough for non-blocking mobile print spoolers
+        setTimeout(cleanup, 60000);
       }
     }, 250);
   } catch (err) {

@@ -47,7 +47,10 @@ export const AdminSettings: React.FC = () => {
 
   const handleSaveProfile = () => {
     setIsSaving(true);
-    updateSettings(profile);
+    updateSettings({
+      ...profile,
+      printerMode: profile.printerMode || 'tablet_mobile',
+    });
     setTimeout(() => {
       setIsSaving(false);
     }, 600);

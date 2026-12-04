@@ -102,7 +102,9 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   const [isSuccess, setIsSuccess] = useState(false);
   const [lastKotData, setLastKotData] = useState<KotData | null>(null);
   const [autoPrintKot, setAutoPrintKot] = useState<boolean>(() => {
-    return localStorage.getItem('jb_cafe_auto_print') === 'true';
+    const saved = localStorage.getItem('jb_cafe_auto_print');
+    // Default ON for single-tablet POS direct printing unless explicitly turned OFF
+    return saved !== 'false';
   });
 
   // Dynamically compute categories for the selected brand
@@ -258,10 +260,8 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     const createdList = Array.isArray(created) ? created : [created];
     const effectiveMode = settings?.printerMode || 'tablet_mobile';
 
-    // 1. Download KOT PDF (kept intact as requested)
-    downloadKotPdf(kotData, false);
-
-    // 2. If Direct Thermal Print toggle is ON on this mobile/tablet/PC, print directly now
+    // 1. If Direct Thermal Print toggle is ON, fire RawBT SYNCHRONOUSLY FIRST on button tap
+    // (before PDF download or modal transition so Android Chrome/HyperOS never blocks the print intent)
     if (autoPrintKot) {
       createdList.forEach((ord) => ord?.id && markOrderPrinted(ord.id));
 
@@ -280,9 +280,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
             printKotTicket(kotData);
           }
         })
-        .catch(() => {
-          printKotTicket(kotData);
-        });
+        .catch(() => {});
     } else if (!isMobileOrTabletDevice() && settings?.printerIp && effectiveMode === 'pc_bridge') {
       // Desktop PC Bridge mode (silent)
       sendKotToWifiPrinter(
@@ -295,6 +293,11 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
         console.warn('TVS RP 3230 printer bridge unreachable:', err);
       });
     }
+
+    // 2. Download KOT PDF slightly after direct print intent so download bar doesn't steal focus
+    setTimeout(() => {
+      downloadKotPdf(kotData, false);
+    }, 250);
 
     setShowPaymentModal(false);
     setIsSuccess(true);

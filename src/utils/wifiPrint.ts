@@ -23,12 +23,20 @@ const RAWBT_WS_URL = 'ws://localhost:40213/';
 
 export function isAndroidDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /Android/i.test(navigator.userAgent);
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return true;
+  // Chrome on large Android tablets (e.g. Redmi Pad 2) in "Desktop site" mode reports "X11; Linux x86_64" with touch
+  if (/Linux/i.test(ua) && !/Win|Mac|CrOS/i.test(ua) && (navigator.maxTouchPoints || 0) > 0) {
+    return true;
+  }
+  return false;
 }
 
 export function isMobileOrTabletDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
+  if (isAndroidDevice()) return true;
+  return /iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '') ||
+    (/Macintosh/i.test(navigator.userAgent || '') && (navigator.maxTouchPoints || 0) > 1);
 }
 
 /**
@@ -101,22 +109,13 @@ export function sendBytesToRawBtWebSocket(bytes: Uint8Array, timeoutMs: number =
 }
 
 /**
- * Triggers Android RawBT custom URL scheme (rawbt:base64,...) during a user gesture.
+ * Triggers Android RawBT custom URL scheme (rawbt:base64,...) synchronously during a user gesture.
  */
 export function triggerRawBtDeepLink(bytes: Uint8Array): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (typeof window === 'undefined') return false;
   try {
     const base64 = uint8ArrayToBase64(bytes);
-    const link = document.createElement('a');
-    link.href = `rawbt:base64,${base64}`;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      try {
-        link.remove();
-      } catch (_) {}
-    }, 500);
+    window.location.href = `rawbt:base64,${base64}`;
     return true;
   } catch {
     return false;
@@ -155,8 +154,20 @@ export async function sendTestPrintToWifi(
   const mode = options?.printerMode || (isMobileOrTabletDevice() ? 'tablet_mobile' : 'pc_bridge');
   const testBytes = buildTestEscPosBytes(printerIp, printerPort || 9100);
 
-  // 1. Mobile / Tablet Mode: Try RawBT WebSocket first, then Android rawbt: URL scheme
+  // 1. Mobile / Tablet Mode: Direct synchronous RawBT deep-link on user tap (no blocking dialog!)
   if (mode === 'tablet_mobile' || isMobileOrTabletDevice()) {
+    if (isAndroidDevice() && options?.allowRawBtDeepLink !== false) {
+      const triggered = triggerRawBtDeepLink(testBytes);
+      if (triggered) {
+        return {
+          success: true,
+          method: 'rawbt_link',
+          printerIp,
+          message: 'Test print sent directly to RawBT for TVS RP 3230!',
+        };
+      }
+    }
+
     const wsOk = await sendBytesToRawBtWebSocket(testBytes);
     if (wsOk) {
       return {
@@ -167,23 +178,11 @@ export async function sendTestPrintToWifi(
       };
     }
 
-    if (isAndroidDevice() && options?.allowRawBtDeepLink !== false) {
-      const triggered = triggerRawBtDeepLink(testBytes);
-      if (triggered) {
-        return {
-          success: true,
-          method: 'rawbt_link',
-          printerIp,
-          message: 'Test print handed off to RawBT app for TVS RP 3230 Wi-Fi printing!',
-        };
-      }
-    }
-
     return {
       success: false,
-      fallbackToBrowser: true,
+      fallbackToBrowser: !isAndroidDevice(),
       message: isAndroidDevice()
-        ? 'RawBT service was not detected in background. Make sure RawBT app is installed & WebSocket/Print Service is ON, or use System Print.'
+        ? 'Could not launch RawBT app. Make sure RawBT is installed on this tablet.'
         : 'On iPhone/iPad, use the browser Print option (AirPrint / Wi-Fi Print Service).',
     };
   }
@@ -245,7 +244,21 @@ export async function sendKotToWifiPrinter(
 
   // 1. Mobile / Tablet (No PC required)
   if (mode === 'tablet_mobile' || isMobileOrTabletDevice()) {
-    // 1A. Try silent background RawBT WebSocket (works for both Auto-Print Station Tablet & Waiter Mobile)
+    // 1A. On direct user tap on Android tablet/phone, fire rawbt:base64,... SYNCHRONOUSLY (before any await!)
+    // so Chrome / HyperOS never blocks the user gesture or opens the "Select Printer" dialog.
+    if (isAndroidDevice() && options?.allowRawBtDeepLink) {
+      const triggered = triggerRawBtDeepLink(escPosBytes);
+      if (triggered) {
+        return {
+          success: true,
+          method: 'rawbt_link',
+          printerIp,
+          message: 'KOT sent directly to RawBT.',
+        };
+      }
+    }
+
+    // 1B. Background auto-print fallback via RawBT WebSocket (when no user tap)
     const wsOk = await sendBytesToRawBtWebSocket(escPosBytes);
     if (wsOk) {
       return {
@@ -256,22 +269,10 @@ export async function sendKotToWifiPrinter(
       };
     }
 
-    // 1B. On direct user tap on Android, use rawbt: URL scheme if enabled
-    if (isAndroidDevice() && options?.allowRawBtDeepLink) {
-      const triggered = triggerRawBtDeepLink(escPosBytes);
-      if (triggered) {
-        return {
-          success: true,
-          method: 'rawbt_link',
-          printerIp,
-          message: 'KOT sent to TVS RP 3230 via RawBT.',
-        };
-      }
-    }
-
     return {
       success: false,
-      fallbackToBrowser: true,
+      // On Android in tablet_mobile mode, avoid popping up the Android "Select Printer" dialog
+      fallbackToBrowser: !isAndroidDevice(),
       message: 'RawBT WebSocket not active on this device.',
     };
   }
