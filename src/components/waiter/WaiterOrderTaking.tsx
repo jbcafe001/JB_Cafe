@@ -294,11 +294,6 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       });
     }
 
-    // 2. Download KOT PDF slightly after direct print intent so download bar doesn't steal focus
-    setTimeout(() => {
-      downloadKotPdf(kotData, false);
-    }, 250);
-
     setShowPaymentModal(false);
     setIsSuccess(true);
     setTimeout(() => {
@@ -327,11 +322,6 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
               KOT Sent to TVS RP 3230 Printer ({settings.printerIp})
             </span>
           )}
-
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full border border-emerald-200 shadow-2xs">
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            KOT PDF Saved to Downloads
-          </span>
 
           {lastKotData && (
             <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
@@ -366,7 +356,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                 className="px-3.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold rounded-xl border border-stone-300 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-stone-600" />
-                Re-download PDF
+                Download KOT PDF
               </button>
             </div>
           )}
