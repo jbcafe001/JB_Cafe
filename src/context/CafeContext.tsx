@@ -26,7 +26,7 @@ import {
 import { INITIAL_USERS } from '../data/initialData';
 import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, query, where } from 'firebase/firestore';
-import { getCafeBusinessDate, getCafeOrderPrefix } from '../utils/dateUtils';
+import { getCafeBusinessDate, getCafeOrderPrefix, getCafeYesterdayDate } from '../utils/dateUtils';
 import { getCategoryImageUrl, getMenuItemImage, getOrderItemImage } from '../utils/menuImages';
 import { printKotTicket, KotData } from '../utils/kotGenerator';
 import { sendKotToWifiPrinter } from '../utils/wifiPrint';
@@ -238,6 +238,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [toasts, setToasts] = useState<{ id: string; message: string; type: 'success' | 'error' | 'info' }[]>([]);
 
   const isRemoteUpdate = useRef(false);
+  const recentShiftOrdersRef = useRef<Order[]>([]);
+  const localMaxSeqByPrefixRef = useRef<Record<string, number>>({});
   const [isSyncing, setIsSyncing] = useState(true);
   const [ordersReady, setOrdersReady] = useState(false);
   // Stays true until Firebase Auth resolves — prevents login-page flash on refresh
@@ -338,12 +340,24 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       attachListener('salaryHistory', setSalaryHistory);
       attachListener('notifications', setNotifications);
     } else {
-      // Waiters and Kitchen only need ACTIVE orders and notifications
+      // Waiters and Kitchen only need ACTIVE orders for UI and notifications
       const activeOrdersQuery = query(
         collection(db, 'orders'),
         where('status', 'in', ['new', 'preparing', 'ready', 'served'])
       );
       attachListener(activeOrdersQuery, setOrders, () => setOrdersReady(true));
+
+      // Also track all orders from yesterday/today shift (including completed/cancelled)
+      // so sequential order numbers never reset or duplicate when earlier orders complete
+      const recentOrdersQuery = query(
+        collection(db, 'orders'),
+        where('date', '>=', getCafeYesterdayDate())
+      );
+      const unsubRecent = onSnapshot(recentOrdersQuery, (snap) => {
+        recentShiftOrdersRef.current = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
+      });
+      unsubs.push(unsubRecent);
+
       attachListener('notifications', setNotifications);
     }
 
@@ -360,6 +374,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       setOrdersReady(false);
       initialOrdersLoadedRef.current = false;
+      recentShiftOrdersRef.current = [];
       unsubs.forEach(unsub => unsub());
     };
   }, [isLoggedIn, currentRole]);
@@ -593,18 +608,24 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (groupItems.length === 0) return;
 
       if (nextN === -1) {
-        const todayOrders = orders.filter((o) => o.orderNumber.replace('#', '').startsWith(prefix) || o.date === businessDate);
-        const existingNs = todayOrders
+        const allKnownOrders = [...orders, ...recentShiftOrdersRef.current];
+        const existingNs = allKnownOrders
           .map((o) => {
-            const numStr = o.orderNumber.replace('#', '').slice(prefix.length);
+            const cleanNum = (o.orderNumber || '').replace('#', '');
+            if (!cleanNum.startsWith(prefix)) return NaN;
+            const numStr = cleanNum.slice(prefix.length);
             return parseInt(numStr, 10);
           })
           .filter((n) => !isNaN(n));
 
-        nextN = existingNs.length > 0 ? Math.max(...existingNs) + 1 : 1;
+        const firestoreMax = existingNs.length > 0 ? Math.max(...existingNs) : 0;
+        const localMax = localMaxSeqByPrefixRef.current[prefix] || 0;
+        nextN = Math.max(firestoreMax, localMax) + 1;
       } else {
         nextN++;
       }
+
+      localMaxSeqByPrefixRef.current[prefix] = Math.max(localMaxSeqByPrefixRef.current[prefix] || 0, nextN);
 
       const orderNumber = `${prefix}${nextN}`;
       const subtotal = groupItems.reduce((acc, item) => acc + item.price * item.quantity, 0);

@@ -186,8 +186,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 key={b}
                 onClick={() => setBrandFilter(b)}
                 className={`flex-1 sm:flex-none px-4 py-1.5 text-[11px] font-bold rounded-lg transition-all ${brandFilter === b
-                    ? 'bg-white text-stone-900 shadow-xs'
-                    : 'text-stone-500 hover:text-stone-700'
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
                   }`}
               >
                 {b}
@@ -276,7 +276,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               <table className="w-full text-left">
                 <thead className="bg-stone-50 text-[10px] uppercase tracking-wider text-stone-400 font-bold">
                   <tr>
-                    <th className="px-5 py-3">Order #</th>
+                    <th className="px-5 py-3">Order</th>
                     {currentRole !== 'admin_kunafa' && <th className="px-5 py-3">Brand</th>}
                     <th className="px-5 py-3">Table</th>
                     <th className="px-5 py-3">Waiter</th>
@@ -305,8 +305,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               const isKunafa = ord.items.some(i => kunafaItemNames.has(i.name));
                               return (
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] ${isKunafa
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-stone-100 text-stone-800'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-stone-100 text-stone-800'
                                   }`}>
                                   {isKunafa ? 'KUNAFA' : 'JB Cafe'}
                                 </span>

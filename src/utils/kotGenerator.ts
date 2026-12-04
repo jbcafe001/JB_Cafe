@@ -46,7 +46,7 @@ function formatKotDate(dateStr?: string): string {
 
 /**
  * Builds a styled 80mm Kitchen Order Ticket (KOT) PDF document.
- * Excludes Order #, Waiter, and Payment as requested.
+ * Excludes Order, Waiter, and Payment as requested.
  * Sizes height dynamically to prevent blank space at the bottom.
  */
 export function buildKotPdfDoc(data: KotData): jsPDF {
@@ -620,7 +620,7 @@ export function printKotTicket(data: KotData): void {
       const cleanup = () => {
         try {
           iframe.remove();
-        } catch (_) {}
+        } catch (_) { }
       };
 
       try {
