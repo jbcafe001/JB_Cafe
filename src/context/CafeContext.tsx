@@ -259,12 +259,13 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setIsLoggedIn(false);
               setCurrentUser(null);
             } else {
-              const restoredUser = {
+              const restoredUser: User = {
                 id: firebaseUser.uid,
                 name: data.name,
                 email: firebaseUser.email!,
                 role: data.role,
                 status: data.status || 'active',
+                brand: data.brand,
               };
               setCurrentUser(restoredUser);
               setCurrentRole(data.role);

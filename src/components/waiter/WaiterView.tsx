@@ -6,16 +6,19 @@ import { WaiterActiveOrders } from './WaiterActiveOrders';
 import { WaiterTables } from './WaiterTables';
 import { WaiterProfile } from './WaiterProfile';
 import { WaiterOrderTaking } from './WaiterOrderTaking';
-import { Home, ClipboardList, Grid, User, Smartphone, Coffee, X } from 'lucide-react';
+import { Home, ClipboardList, Grid, User, Smartphone } from 'lucide-react';
 
 type WaiterTab = 'home' | 'orders' | 'tables' | 'profile';
 
 export const WaiterView: React.FC = () => {
-  const { isMobileFrame, orders } = useCafe();
+  const { isMobileFrame, orders, currentUser, users } = useCafe();
   const [activeTab, setActiveTab] = useState<WaiterTab>('home');
   const [activeTableForOrder, setActiveTableForOrder] = useState<Table | null>(null);
-  const [brandSelectionTable, setBrandSelectionTable] = useState<Table | null>(null);
-  const [selectedBrand, setSelectedBrand] = useState<'JB Cafe' | 'KUNAFA'>('JB Cafe');
+
+  // Resolve waiter's Associated Brand directly from their user profile (JB Cafe or KUNAFA)
+  const liveUserRecord = users.find((u) => u.id === currentUser?.id);
+  const waiterBrand: 'JB Cafe' | 'KUNAFA' =
+    (liveUserRecord?.brand || currentUser?.brand) === 'KUNAFA' ? 'KUNAFA' : 'JB Cafe';
 
   // Active orders badge count (including served & ready)
   const activeOrdersCount = orders.filter(
@@ -23,15 +26,7 @@ export const WaiterView: React.FC = () => {
   ).length;
 
   const handleSelectTable = (table: Table) => {
-    setBrandSelectionTable(table);
-  };
-
-  const handleBrandSelect = (brand: 'JB Cafe' | 'KUNAFA') => {
-    if (brandSelectionTable) {
-      setSelectedBrand(brand);
-      setActiveTableForOrder(brandSelectionTable);
-      setBrandSelectionTable(null);
-    }
+    setActiveTableForOrder(table);
   };
 
   const handleOrderSent = () => {
@@ -46,7 +41,7 @@ export const WaiterView: React.FC = () => {
       {activeTableForOrder ? (
         <WaiterOrderTaking
           table={activeTableForOrder}
-          selectedBrand={selectedBrand}
+          selectedBrand={waiterBrand}
           onBack={() => setActiveTableForOrder(null)}
           onOrderSent={handleOrderSent}
         />
@@ -71,81 +66,6 @@ export const WaiterView: React.FC = () => {
           )}
 
           {activeTab === 'profile' && <WaiterProfile />}
-
-          {/* Brand Selection Modal */}
-          {brandSelectionTable && (
-            <div
-              className="fixed inset-0 z-50 bg-stone-900/35 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
-              onClick={() => setBrandSelectionTable(null)}
-            >
-              <div
-                className="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 border border-stone-200/80 flex flex-col space-y-4 animate-modal-spring"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between pb-2 border-b border-stone-100">
-                  <div>
-                    <span className="text-[11px] font-extrabold tracking-wider uppercase text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                      {brandSelectionTable.name || `Table ${brandSelectionTable.number}`}
-                    </span>
-                    <h3 className="text-lg font-black text-stone-900 mt-1">Select Menu Brand</h3>
-                    <p className="text-xs text-stone-500">Which items would you like to take?</p>
-                  </div>
-                  <button
-                    onClick={() => setBrandSelectionTable(null)}
-                    className="btn-interactive p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-full transition-colors cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  {/* JB Cafe Card */}
-                  <button
-                    type="button"
-                    onClick={() => handleBrandSelect('JB Cafe')}
-                    className="card-interactive group text-left p-4 rounded-2xl border-2 border-amber-200/90 hover:border-amber-600 bg-gradient-to-br from-amber-50/70 via-white to-orange-50/40 hover:from-amber-100/70 hover:to-orange-100/50 transition-all shadow-sm flex items-center space-x-3.5 cursor-pointer"
-                  >
-                    <div className="w-14 h-14 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 group-hover:-rotate-3 transition-transform">
-                      <Coffee className="w-7 h-7" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-black text-stone-900 text-base group-hover:text-amber-800 transition-colors">
-                          JB Cafe items
-                        </h4>
-                        <span className="text-amber-700 font-extrabold text-xs">Select &rarr;</span>
-                      </div>
-                      <p className="text-xs text-stone-500 line-clamp-1 mt-0.5">
-                        Tea, Coffee, Pizza, Burger, Snacks & Drinks
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* Kunafa Card */}
-                  <button
-                    type="button"
-                    onClick={() => handleBrandSelect('KUNAFA')}
-                    className="card-interactive group text-left p-4 rounded-2xl border-2 border-orange-200/90 hover:border-orange-600 bg-gradient-to-br from-orange-50/60 via-white to-amber-50/40 hover:from-orange-100/70 hover:to-amber-100/50 transition-all shadow-sm flex items-center space-x-3.5 cursor-pointer"
-                  >
-                    <div className="w-14 h-14 rounded-full flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:rotate-3 transition-transform overflow-hidden shadow-sm">
-                      <img src="/kunafa.png" alt="Kunafa" className="w-full h-full object-contain" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-black text-stone-900 text-base group-hover:text-amber-800 transition-colors">
-                          Kunafa items
-                        </h4>
-                        <span className="text-amber-700 font-extrabold text-xs">Select &rarr;</span>
-                      </div>
-                      <p className="text-xs text-stone-500 line-clamp-1 mt-0.5">
-                        Kunafa, Cheesecakes, Bombolinis & Desserts
-                      </p>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Fixed Bottom Navigation (Mobile First Clean Minimalism) */}
           <nav
