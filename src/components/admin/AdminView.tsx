@@ -3,6 +3,7 @@ import { useCafe } from '../../context/CafeContext';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminOrders } from './AdminOrders';
 import { AdminSales } from './AdminSales';
+import { AdminItemSales } from './AdminItemSales';
 import { AdminExpenses } from './AdminExpenses';
 import { AdminStock } from './AdminStock';
 import { AdminRawMaterial } from './AdminRawMaterial';
@@ -31,12 +32,14 @@ import {
   Bell,
   Sparkles,
   Boxes,
+  ShoppingBag,
 } from 'lucide-react';
 
 type AdminTab =
   | 'dashboard'
   | 'orders'
   | 'sales'
+  | 'item-sales'
   | 'expenses'
   | 'stock'
   | 'raw-material'
@@ -93,6 +96,14 @@ export const AdminView: React.FC = () => {
       activeClass: 'bg-emerald-100/70 text-emerald-900 border-emerald-200/90 shadow-2xs',
       iconClass: 'text-emerald-700',
       badgeClass: 'bg-emerald-100 text-emerald-800',
+    },
+    {
+      id: 'item-sales',
+      label: 'Item Sales',
+      icon: <ShoppingBag className="w-4 h-4" />,
+      activeClass: 'bg-amber-100/80 text-amber-900 border-amber-200/90 shadow-2xs',
+      iconClass: 'text-amber-700',
+      badgeClass: 'bg-amber-100 text-amber-800',
     },
     {
       id: 'expenses',
@@ -300,6 +311,7 @@ export const AdminView: React.FC = () => {
         {activeTab === 'dashboard' && <AdminDashboard onNavigate={(t) => setActiveTab(t as AdminTab)} />}
         {activeTab === 'orders' && <AdminOrders />}
         {activeTab === 'sales' && <AdminSales />}
+        {activeTab === 'item-sales' && <AdminItemSales />}
         {activeTab === 'expenses' && <AdminExpenses />}
         {activeTab === 'stock' && <AdminStock />}
         {activeTab === 'raw-material' && <AdminRawMaterial />}
