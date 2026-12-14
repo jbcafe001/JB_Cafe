@@ -15,6 +15,7 @@ export interface KotData {
   waiterName?: string;
   items: KotItem[] | OrderItem[];
   notes?: string;
+  isParcel?: boolean;
   paymentMethod?: string;
   brand?: 'JB Cafe' | 'KUNAFA' | string;
   date?: string;
@@ -73,6 +74,9 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
   calcY += 6.5;   // Badge
   calcY += 4;     // Solid line gap
   calcY += 6.5;   // Table name
+  if (data.isParcel) {
+    calcY += 6.5; // PARCEL badge
+  }
   calcY += 4.5;   // Date & Time
   calcY += 4.5;   // Name
   calcY += 3.5;   // Dashed line
@@ -165,6 +169,17 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
   doc.setFontSize(18);
   doc.text(tableName.toUpperCase(), centerX, y, { align: 'center' });
   y += 6.5;
+
+  if (data.isParcel) {
+    doc.setFillColor(0, 0, 0);
+    doc.roundedRect(centerX - 20, y - 4, 40, 5.8, 1, 1, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('*** PARCEL ***', centerX, y + 0.3, { align: 'center' });
+    doc.setTextColor(0, 0, 0);
+    y += 6.5;
+  }
 
   // Date & Time (One single clean line)
   doc.setFontSize(10);
@@ -405,6 +420,20 @@ export function generateKotPrintHtml(data: KotData): string {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .parcel-badge {
+      display: table;
+      background: #000;
+      color: #fff !important;
+      font-size: 14px;
+      font-weight: 900;
+      padding: 3px 14px;
+      border-radius: 3px;
+      letter-spacing: 0.8px;
+      margin: 2px auto 5px auto;
+      text-align: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
     .divider-solid {
       border-top: 2px solid #000;
       margin: 4px 0;
@@ -535,6 +564,7 @@ export function generateKotPrintHtml(data: KotData): string {
   <div class="divider-solid"></div>
 
   <div class="table-title">${escapeHtml(tableName)}</div>
+  ${data.isParcel ? '<div class="parcel-badge">*** PARCEL ***</div>' : ''}
   <div class="meta-row">
     <span>Date: <strong>${escapeHtml(formattedDate)}</strong></span>
     <span>Time: <strong>${escapeHtml(timeStr)}</strong></span>

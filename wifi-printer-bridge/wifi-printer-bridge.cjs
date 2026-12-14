@@ -136,6 +136,17 @@ function buildKotEscPos(data) {
   append(CMD.TEXT_NORMAL);
   append(CMD.TEXT_BOLD_OFF);
 
+  if (data.isParcel) {
+    append(CMD.ALIGN_CENTER);
+    append(CMD.INVERT_ON);
+    append(CMD.TEXT_DOUBLE_HEIGHT);
+    append(CMD.TEXT_BOLD_ON);
+    append('  *** PARCEL ***  \n');
+    append(CMD.TEXT_NORMAL);
+    append(CMD.INVERT_OFF);
+    append(CMD.TEXT_BOLD_OFF);
+  }
+
   // 6. Meta details (Date, Time, Customer)
   append(CMD.ALIGN_LEFT);
   append(padLine(`Date: ${dateStr}`, `Time: ${timeStr}`));

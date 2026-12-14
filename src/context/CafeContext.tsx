@@ -43,6 +43,7 @@ interface CreateOrderParams {
   items: OrderItem[];
   customerName?: string;
   notes?: string;
+  isParcel?: boolean;
   waiterId?: string;
   waiterName?: string;
   paymentMethod?: PaymentMethod;
@@ -522,6 +523,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
           waiterName: order.waiterName,
           items: order.items,
           notes: order.notes,
+          isParcel: order.isParcel,
           paymentMethod: order.paymentMethod,
           date: order.date || formatLocalDateStr(new Date()),
           time: order.createdAt,
@@ -597,7 +599,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Order Actions
-  const createOrder = ({ tableId, items, customerName, notes, waiterId, waiterName, paymentMethod }: CreateOrderParams): Order | Order[] => {
+  const createOrder = ({ tableId, items, customerName, notes, isParcel, waiterId, waiterName, paymentMethod }: CreateOrderParams): Order | Order[] => {
     // 1. Group items by brand
     const brandGroups: Record<string, OrderItem[]> = {
       'JB Cafe': [],
@@ -670,6 +672,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         total,
         status: 'new',
         notes: groupNotes,
+        isParcel: isParcel ? true : undefined,
         paymentMethod,
         date: systemDate,
         createdAt: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

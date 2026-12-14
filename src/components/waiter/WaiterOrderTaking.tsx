@@ -20,6 +20,7 @@ import {
   Printer,
   Download,
   Wifi,
+  Package,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
 import { formatLocalDateStr } from '../../utils/dateUtils';
@@ -96,6 +97,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [customerNameError, setCustomerNameError] = useState(false);
   const [notes, setNotes] = useState('');
+  const [isParcel, setIsParcel] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
@@ -252,6 +254,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       items: normalizedCartItems,
       customerName: resolvedCustomer,
       notes: notes.trim() ? notes.trim() : undefined,
+      isParcel: isParcel || undefined,
       waiterId: currentUser?.id,
       waiterName: currentUser?.name,
       paymentMethod,
@@ -270,6 +273,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       waiterName: currentUser?.name,
       items: normalizedCartItems,
       notes: notes.trim() ? notes.trim() : undefined,
+      isParcel: isParcel || undefined,
       paymentMethod,
       brand: selectedBrand,
       date: firstOrder?.date || formatLocalDateStr(new Date()),
@@ -333,7 +337,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
         </div>
         <h2 className="text-xl font-bold text-stone-900">Order Sent to Kitchen!</h2>
         <p className="text-sm text-stone-500 mt-1">
-          {table.name} • {totalItemCount} items (₹{subtotal})
+          {table.name} • {totalItemCount} items (₹{subtotal}){isParcel ? ' • PARCEL' : ''}
         </p>
 
         <div className="mt-4 flex flex-col items-center gap-2">
@@ -641,6 +645,37 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                   className="w-full px-3 py-1.5 bg-white border border-stone-300 rounded-xl text-xs text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-2xs"
                 />
               </div>
+
+              <div className="flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-xl p-1.5 shadow-2xs">
+                <span className="text-xs font-bold text-stone-700 pl-1.5 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Order Type</span>
+                </span>
+                <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80">
+                  <button
+                    type="button"
+                    onClick={() => setIsParcel(false)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      !isParcel
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-500 hover:text-stone-700'
+                    }`}
+                  >
+                    Dine-In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsParcel(true)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      isParcel
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-stone-500 hover:text-stone-700'
+                    }`}
+                  >
+                    Parcel
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Items List */}
@@ -733,7 +768,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                   Collect Payment
                 </h3>
                 <p className="text-xs text-stone-500 font-mono">
-                  {table.name}{customerName ? ` • Customer: ${customerName}` : ''}
+                  {table.name}{customerName ? ` • Customer: ${customerName}` : ''}{isParcel ? ' • PARCEL' : ''}
                 </p>
               </div>
               <button

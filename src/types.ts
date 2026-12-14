@@ -107,6 +107,7 @@ export interface Order {
   total: number;
   status: OrderStatus;
   notes?: string;
+  isParcel?: boolean;
   date: string;          // ISO date YYYY-MM-DD
   createdAt: string;     // ISO or readable
   createdAtMs?: number;  // Exact creation epoch timestamp (ms)

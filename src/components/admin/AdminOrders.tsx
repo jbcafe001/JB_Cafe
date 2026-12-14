@@ -86,7 +86,14 @@ const OrderDetailModal: React.FC<{ order: Order; onClose: () => void }> = ({ ord
               <div className="flex items-start justify-between pr-10">
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-amber-800 font-bold mb-1">Order Receipt</p>
-                  <h2 className="text-3xl font-black tracking-tight text-stone-900">{order.orderNumber}</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-3xl font-black tracking-tight text-stone-900">{order.orderNumber}</h2>
+                    {order.isParcel && (
+                      <span className="px-2 py-0.5 rounded-md bg-stone-900 text-white text-[10px] font-black uppercase tracking-wider">
+                        PARCEL
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-stone-500 mt-0.5">{dateStr} · {order.createdAt || '—'}</p>
                 </div>
                 <StatusBadge status={order.status} size="md" />
@@ -472,7 +479,16 @@ export const AdminOrders: React.FC = () => {
                           ? new Date(ord.date).toLocaleDateString('en-GB')
                           : new Date().toLocaleDateString('en-GB')}
                       </td>
-                      <td className="px-5 py-4 font-mono font-bold text-stone-900">{ord.orderNumber}</td>
+                      <td className="px-5 py-4 font-mono font-bold text-stone-900">
+                        <div className="flex items-center gap-1.5">
+                          <span>{ord.orderNumber}</span>
+                          {ord.isParcel && (
+                            <span className="px-1.5 py-0.5 rounded bg-stone-900 text-white text-[9px] font-black uppercase tracking-wider">
+                              PARCEL
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       {currentRole !== 'admin_kunafa' && (
                         <td className="px-5 py-4 font-semibold text-stone-700">
                           {(() => {

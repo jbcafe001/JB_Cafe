@@ -133,6 +133,11 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                         <span className="font-mono font-bold text-xs text-[#B45309] bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
                           {order.orderNumber}
                         </span>
+                        {order.isParcel && (
+                          <span className="font-bold text-[10px] uppercase tracking-wider text-white bg-stone-900 px-2 py-0.5 rounded-md">
+                            PARCEL
+                          </span>
+                        )}
                         <button
                           type="button"
                           title="Print KOT Ticket (TVS RP 3230 / Local)"
@@ -145,6 +150,7 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                               waiterName: order.waiterName,
                               items: order.items,
                               notes: order.notes || undefined,
+                              isParcel: order.isParcel,
                               paymentMethod: order.paymentMethod,
                               date: order.date || formatLocalDateStr(new Date()),
                               time: order.createdAt,

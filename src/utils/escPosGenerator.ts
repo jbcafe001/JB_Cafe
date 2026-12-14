@@ -125,6 +125,17 @@ export function buildKotEscPosBytes(data: KotData): Uint8Array {
     .cmd(CMD.TEXT_NORMAL)
     .cmd(CMD.TEXT_BOLD_OFF);
 
+  if (data.isParcel) {
+    b.cmd(CMD.ALIGN_CENTER)
+      .cmd(CMD.INVERT_ON)
+      .cmd(CMD.TEXT_DOUBLE_HEIGHT)
+      .cmd(CMD.TEXT_BOLD_ON)
+      .text('  *** PARCEL ***  \n')
+      .cmd(CMD.TEXT_NORMAL)
+      .cmd(CMD.INVERT_OFF)
+      .cmd(CMD.TEXT_BOLD_OFF);
+  }
+
   // Meta Details
   b.cmd(CMD.ALIGN_LEFT)
     .text(padLine(`Date: ${dateStr}`, `Time: ${timeStr}`))
