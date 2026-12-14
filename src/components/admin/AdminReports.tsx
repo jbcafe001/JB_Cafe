@@ -5,14 +5,17 @@ import {
   Receipt,
   Package,
   Award,
+  Calendar,
+  RotateCcw,
 } from 'lucide-react';
 import {
   shiftDateByDays,
   isOrderInCafeShift,
-  isOrderWithinCafeShiftHours,
-  getOrderShiftBusinessDate,
   getEffectiveDatedRecordDate,
   isRecordInBusinessDate,
+  formatShortDate,
+  filterCompletedOrdersByTimeframe,
+  ReportTimeframe,
 } from '../../utils/dateUtils';
 
 export const AdminReports: React.FC = () => {
@@ -24,52 +27,71 @@ export const AdminReports: React.FC = () => {
     todayStockUsage,
     currentBusinessDate,
   } = useCafe();
-  const [timeframe, setTimeframe] = useState<'Daily' | 'Weekly' | 'Monthly'>('Daily');
+  const [timeframe, setTimeframe] = useState<ReportTimeframe>('Daily');
+  const [selectedDailyDate, setSelectedDailyDate] = useState<string | null>(null);
+  const [fromDate, setFromDate] = useState<string>(currentBusinessDate);
+  const [toDate, setToDate] = useState<string>(currentBusinessDate);
+
+  const effectiveDailyDate = selectedDailyDate || currentBusinessDate;
+  const rangeStart = fromDate && toDate ? (fromDate <= toDate ? fromDate : toDate) : fromDate || toDate || currentBusinessDate;
+  const rangeEnd = fromDate && toDate ? (fromDate <= toDate ? toDate : fromDate) : toDate || fromDate || currentBusinessDate;
 
   const weekStartDate = shiftDateByDays(currentBusinessDate, -6);
   const currentMonthPrefix = currentBusinessDate.slice(0, 7);
 
   const completed = useMemo(() => {
-    return orders.filter((o) => {
-      if (o.status !== 'completed') return false;
-      if (timeframe === 'Daily') {
-        return isOrderInCafeShift(o, currentBusinessDate);
-      }
-      if (!isOrderWithinCafeShiftHours(o)) return false;
-      const shiftDate = getOrderShiftBusinessDate(o);
-      if (timeframe === 'Weekly') {
-        return shiftDate >= weekStartDate && shiftDate <= currentBusinessDate;
-      }
-      return shiftDate.startsWith(currentMonthPrefix);
+    return filterCompletedOrdersByTimeframe(orders, {
+      timeframe,
+      currentBusinessDate,
+      dailyDate: effectiveDailyDate,
+      rangeStart,
+      rangeEnd,
     });
-  }, [orders, timeframe, currentBusinessDate, weekStartDate, currentMonthPrefix]);
+  }, [orders, timeframe, effectiveDailyDate, currentBusinessDate, rangeStart, rangeEnd]);
 
   const periodExpenses = useMemo(() => {
     return expenses.filter((e) => {
       if (timeframe === 'Daily') {
-        return isRecordInBusinessDate(e, currentBusinessDate);
+        return isRecordInBusinessDate(e, effectiveDailyDate);
       }
       const effDate = getEffectiveDatedRecordDate(e);
       if (timeframe === 'Weekly') {
         return effDate >= weekStartDate && effDate <= currentBusinessDate;
       }
-      return effDate.startsWith(currentMonthPrefix);
+      if (timeframe === 'Monthly') {
+        return effDate.startsWith(currentMonthPrefix);
+      }
+      return effDate >= rangeStart && effDate <= rangeEnd;
     });
-  }, [expenses, timeframe, currentBusinessDate, weekStartDate, currentMonthPrefix]);
+  }, [expenses, timeframe, effectiveDailyDate, weekStartDate, currentBusinessDate, currentMonthPrefix, rangeStart, rangeEnd]);
 
   const periodStockUsage = useMemo(() => {
-    if (timeframe === 'Daily') {
+    if (timeframe === 'Daily' && effectiveDailyDate === currentBusinessDate) {
       return todayStockUsage;
     }
 
     const usage: Record<string, { name: string; amount: number; unit: string }> = {};
 
     materialUsageLogs.forEach((log) => {
-      const effDate = getEffectiveDatedRecordDate(log);
-      const inRange =
-        timeframe === 'Weekly'
-          ? effDate >= weekStartDate && effDate <= currentBusinessDate
-          : effDate.startsWith(currentMonthPrefix);
+      let inRange = false;
+      if (timeframe === 'Daily') {
+        const isOrderLog = typeof log.purpose === 'string' && log.purpose.startsWith('Order ');
+        inRange = isOrderLog
+          ? isOrderInCafeShift(
+              { id: log.id, date: log.date, createdAt: log.usedAt, createdAtMs: log.createdAtMs },
+              effectiveDailyDate
+            )
+          : isRecordInBusinessDate(log, effectiveDailyDate);
+      } else {
+        const effDate = getEffectiveDatedRecordDate(log);
+        if (timeframe === 'Weekly') {
+          inRange = effDate >= weekStartDate && effDate <= currentBusinessDate;
+        } else if (timeframe === 'Monthly') {
+          inRange = effDate.startsWith(currentMonthPrefix);
+        } else {
+          inRange = effDate >= rangeStart && effDate <= rangeEnd;
+        }
+      }
       if (!inRange) return;
 
       const current = usage[log.stockItemId] || {
@@ -101,6 +123,7 @@ export const AdminReports: React.FC = () => {
     return usage;
   }, [
     timeframe,
+    effectiveDailyDate,
     todayStockUsage,
     materialUsageLogs,
     completed,
@@ -108,6 +131,8 @@ export const AdminReports: React.FC = () => {
     weekStartDate,
     currentBusinessDate,
     currentMonthPrefix,
+    rangeStart,
+    rangeEnd,
   ]);
 
   const totalSales = completed.reduce((sum, o) => sum + o.total, 0);
@@ -145,12 +170,12 @@ export const AdminReports: React.FC = () => {
           <p className="text-xs text-stone-500">Consolidated financial, stock usage, and popularity analysis</p>
         </div>
 
-        <div className="flex items-center space-x-1.5 bg-[#F2EDE4] p-1 rounded-xl border border-[#E5DDCF]">
-          {(['Daily', 'Weekly', 'Monthly'] as const).map((tf) => (
+        <div className="flex items-center space-x-1.5 bg-[#F2EDE4] p-1 rounded-xl border border-[#E5DDCF] w-fit">
+          {(['Daily', 'Weekly', 'Monthly', 'Custom'] as const).map((tf) => (
             <button
               key={tf}
               onClick={() => setTimeframe(tf)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 timeframe === tf
                   ? 'bg-amber-100/90 text-amber-950 font-bold border border-amber-300 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
@@ -161,6 +186,81 @@ export const AdminReports: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Date / Range Filter Bar for Daily & Custom Reports */}
+      {(timeframe === 'Daily' || timeframe === 'Custom') && (
+        <div className="bg-white border border-stone-200/90 rounded-2xl px-4 py-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {timeframe === 'Daily' ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-stone-600">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <span>Shift Date:</span>
+              </div>
+              <input
+                type="date"
+                value={effectiveDailyDate}
+                onChange={(e) => setSelectedDailyDate(e.target.value || null)}
+                className="px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+              />
+              <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                {formatShortDate(effectiveDailyDate)} 6:00 PM → {formatShortDate(shiftDateByDays(effectiveDailyDate, 1))} 6:00 AM
+              </span>
+              {selectedDailyDate && selectedDailyDate !== currentBusinessDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDailyDate(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Today</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-stone-600">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <span>Date Range:</span>
+              </div>
+              <div className="flex items-center gap-2 bg-stone-50 px-3 py-1.5 rounded-xl border border-stone-200">
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="text-xs font-semibold text-stone-800 bg-transparent focus:outline-hidden"
+                />
+                <span className="text-xs text-stone-400 font-medium">to</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="text-xs font-semibold text-stone-800 bg-transparent focus:outline-hidden"
+                />
+              </div>
+              <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                {formatShortDate(rangeStart)} 6:00 PM → {formatShortDate(shiftDateByDays(rangeEnd, 1))} 6:00 AM
+              </span>
+              {(fromDate !== currentBusinessDate || toDate !== currentBusinessDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate(currentBusinessDate);
+                    setToDate(currentBusinessDate);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Today</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <span className="text-[11px] font-semibold text-stone-500">
+            {completed.length} completed {completed.length === 1 ? 'order' : 'orders'}
+          </span>
+        </div>
+      )}
 
       {/* 3 Main Executive Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -175,7 +275,7 @@ export const AdminReports: React.FC = () => {
             ₹{totalSales.toLocaleString()}
           </div>
           <span className="text-[11px] text-emerald-700/70 mt-1 inline-block">
-            {timeframe} gross revenue
+            {timeframe === 'Custom' ? 'Selected range gross revenue' : `${timeframe} gross revenue`}
           </span>
         </div>
 

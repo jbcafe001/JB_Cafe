@@ -205,3 +205,58 @@ export function isRecordInBusinessDate(
 ): boolean {
   return getEffectiveDatedRecordDate(record) === businessDateStr;
 }
+
+export type ReportTimeframe = 'Daily' | 'Weekly' | 'Monthly' | 'Custom';
+
+export function formatShortDate(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function filterCompletedOrdersByTimeframe<T extends {
+  id?: string;
+  date?: string;
+  createdAt?: string;
+  createdAtMs?: number;
+  status: string;
+}>(
+  orders: T[],
+  options: {
+    timeframe: ReportTimeframe;
+    currentBusinessDate: string;
+    dailyDate?: string;
+    rangeStart?: string;
+    rangeEnd?: string;
+  }
+): T[] {
+  const { timeframe, currentBusinessDate } = options;
+  const effectiveDailyDate = options.dailyDate || currentBusinessDate;
+  const weekStartDate = shiftDateByDays(currentBusinessDate, -6);
+  const currentMonthPrefix = currentBusinessDate.slice(0, 7);
+  const rStart = options.rangeStart || currentBusinessDate;
+  const rEnd = options.rangeEnd || currentBusinessDate;
+
+  return orders.filter((o) => {
+    if (o.status !== 'completed') return false;
+    if (timeframe === 'Daily') {
+      return isOrderInCafeShift(o, effectiveDailyDate);
+    }
+    if (!isOrderWithinCafeShiftHours(o)) return false;
+    const shiftDate = getOrderShiftBusinessDate(o);
+    if (timeframe === 'Weekly') {
+      return shiftDate >= weekStartDate && shiftDate <= currentBusinessDate;
+    }
+    if (timeframe === 'Monthly') {
+      return shiftDate.startsWith(currentMonthPrefix);
+    }
+    if (rStart === rEnd) {
+      return isOrderInCafeShift(o, rStart);
+    }
+    return shiftDate >= rStart && shiftDate <= rEnd;
+  });
+}
