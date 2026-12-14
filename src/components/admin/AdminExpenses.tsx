@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { CustomSelect } from '../common/CustomSelect';
 import { useModalClose } from '../../hooks/useModalClose';
-import { getCafeBusinessDate } from '../../utils/dateUtils';
+import { isRecordInBusinessDate } from '../../utils/dateUtils';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Ingredients',
@@ -25,7 +25,7 @@ const CATEGORIES: ExpenseCategory[] = [
 ];
 
 export const AdminExpenses: React.FC = () => {
-  const { expenses, addExpense, currentUser } = useCafe();
+  const { expenses, addExpense, currentUser, currentBusinessDate } = useCafe();
 
   const isKunafaAdmin = currentUser?.role === 'admin_kunafa';
 
@@ -35,7 +35,7 @@ export const AdminExpenses: React.FC = () => {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('Ingredients');
-  const [date, setDate] = useState(getCafeBusinessDate());
+  const [date, setDate] = useState(currentBusinessDate);
   const [note, setNote] = useState('');
 
   const handleCloseModal = () => setShowAddModal(false);
@@ -49,9 +49,8 @@ export const AdminExpenses: React.FC = () => {
   });
 
   // Summaries
-  const todayStr = getCafeBusinessDate();
   const todayTotal = displayedExpenses
-    .filter((e) => e.date === todayStr)
+    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate))
     .reduce((sum, e) => sum + e.amount, 0);
 
   // For demo, weekly is all current expenses
@@ -106,6 +105,7 @@ export const AdminExpenses: React.FC = () => {
             id="add-expense-btn"
             onClick={() => {
               setExpenseBrand(isKunafaAdmin ? 'KUNAFA' : 'JB Cafe');
+              setDate(currentBusinessDate);
               setShowAddModal(true);
             }}
             className="btn-interactive w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-md shadow-amber-600/20 flex items-center justify-center space-x-1.5 transition-all whitespace-nowrap"

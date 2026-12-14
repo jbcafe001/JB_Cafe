@@ -7,7 +7,7 @@ import {
   ShoppingBag, Banknote, Smartphone,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
-import { getCafeBusinessDate } from '../../utils/dateUtils';
+import { getOrderShiftBusinessDate } from '../../utils/dateUtils';
 import { getOrderItemImage } from '../../utils/menuImages';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -304,7 +304,7 @@ export const AdminOrders: React.FC = () => {
 
     let matchesDate = true;
     if (fromDate || toDate) {
-      const orderDate = o.date || getCafeBusinessDate();
+      const orderDate = getOrderShiftBusinessDate(o);
       if (fromDate && orderDate < fromDate) matchesDate = false;
       if (toDate && orderDate > toDate) matchesDate = false;
     }

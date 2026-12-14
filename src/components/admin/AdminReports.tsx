@@ -1,23 +1,117 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useCafe } from '../../context/CafeContext';
 import {
-  BarChart3,
   TrendingUp,
   Receipt,
   Package,
   Award,
-  Calendar,
-  Download,
-  Flame,
 } from 'lucide-react';
+import {
+  shiftDateByDays,
+  isOrderInCafeShift,
+  isOrderWithinCafeShiftHours,
+  getOrderShiftBusinessDate,
+  getEffectiveDatedRecordDate,
+  isRecordInBusinessDate,
+} from '../../utils/dateUtils';
 
 export const AdminReports: React.FC = () => {
-  const { filteredOrders: orders, expenses, stockItems, todayStockUsage } = useCafe();
+  const {
+    filteredOrders: orders,
+    expenses,
+    menuItems,
+    materialUsageLogs,
+    todayStockUsage,
+    currentBusinessDate,
+  } = useCafe();
   const [timeframe, setTimeframe] = useState<'Daily' | 'Weekly' | 'Monthly'>('Daily');
 
-  const completed = orders.filter((o) => o.status === 'completed');
+  const weekStartDate = shiftDateByDays(currentBusinessDate, -6);
+  const currentMonthPrefix = currentBusinessDate.slice(0, 7);
+
+  const completed = useMemo(() => {
+    return orders.filter((o) => {
+      if (o.status !== 'completed') return false;
+      if (timeframe === 'Daily') {
+        return isOrderInCafeShift(o, currentBusinessDate);
+      }
+      if (!isOrderWithinCafeShiftHours(o)) return false;
+      const shiftDate = getOrderShiftBusinessDate(o);
+      if (timeframe === 'Weekly') {
+        return shiftDate >= weekStartDate && shiftDate <= currentBusinessDate;
+      }
+      return shiftDate.startsWith(currentMonthPrefix);
+    });
+  }, [orders, timeframe, currentBusinessDate, weekStartDate, currentMonthPrefix]);
+
+  const periodExpenses = useMemo(() => {
+    return expenses.filter((e) => {
+      if (timeframe === 'Daily') {
+        return isRecordInBusinessDate(e, currentBusinessDate);
+      }
+      const effDate = getEffectiveDatedRecordDate(e);
+      if (timeframe === 'Weekly') {
+        return effDate >= weekStartDate && effDate <= currentBusinessDate;
+      }
+      return effDate.startsWith(currentMonthPrefix);
+    });
+  }, [expenses, timeframe, currentBusinessDate, weekStartDate, currentMonthPrefix]);
+
+  const periodStockUsage = useMemo(() => {
+    if (timeframe === 'Daily') {
+      return todayStockUsage;
+    }
+
+    const usage: Record<string, { name: string; amount: number; unit: string }> = {};
+
+    materialUsageLogs.forEach((log) => {
+      const effDate = getEffectiveDatedRecordDate(log);
+      const inRange =
+        timeframe === 'Weekly'
+          ? effDate >= weekStartDate && effDate <= currentBusinessDate
+          : effDate.startsWith(currentMonthPrefix);
+      if (!inRange) return;
+
+      const current = usage[log.stockItemId] || {
+        name: log.stockItemName,
+        amount: 0,
+        unit: log.unit,
+      };
+      current.amount = Math.round((current.amount + log.amount) * 100) / 100;
+      usage[log.stockItemId] = current;
+    });
+
+    completed.forEach((ord) => {
+      ord.items.forEach((item) => {
+        const mi = menuItems.find((m) => m.id === item.menuItemId || m.name === item.name);
+        if (mi?.ingredients) {
+          mi.ingredients.forEach((ing) => {
+            const current = usage[ing.stockItemId] || {
+              name: ing.stockItemName,
+              amount: 0,
+              unit: ing.unit,
+            };
+            current.amount = Math.round((current.amount + ing.amount * item.quantity) * 100) / 100;
+            usage[ing.stockItemId] = current;
+          });
+        }
+      });
+    });
+
+    return usage;
+  }, [
+    timeframe,
+    todayStockUsage,
+    materialUsageLogs,
+    completed,
+    menuItems,
+    weekStartDate,
+    currentBusinessDate,
+    currentMonthPrefix,
+  ]);
+
   const totalSales = completed.reduce((sum, o) => sum + o.total, 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const totalExpenses = periodExpenses.reduce((sum, e) => sum + e.amount, 0);
   const netProfit = totalSales - totalExpenses;
 
   // Best selling items ranking
@@ -78,7 +172,7 @@ export const AdminReports: React.FC = () => {
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-emerald-950">
-            ₹{(timeframe === 'Monthly' ? totalSales * 4.2 : totalSales).toLocaleString()}
+            ₹{totalSales.toLocaleString()}
           </div>
           <span className="text-[11px] text-emerald-700/70 mt-1 inline-block">
             {timeframe} gross revenue
@@ -93,7 +187,7 @@ export const AdminReports: React.FC = () => {
             <Receipt className="w-4 h-4 text-rose-600" />
           </div>
           <div className="text-2xl font-black text-rose-950">
-            ₹{(timeframe === 'Monthly' ? totalExpenses * 3.8 : totalExpenses).toLocaleString()}
+            ₹{totalExpenses.toLocaleString()}
           </div>
           <span className="text-[11px] text-rose-700/70 mt-1 inline-block">
             Ingredients, utility, maintenance
@@ -108,7 +202,7 @@ export const AdminReports: React.FC = () => {
             <Award className="w-4 h-4 text-amber-600" />
           </div>
           <div className="text-2xl font-black text-amber-950">
-            ₹{(timeframe === 'Monthly' ? netProfit * 4.4 : netProfit).toLocaleString()}
+            ₹{netProfit.toLocaleString()}
           </div>
           <span className="text-[11px] text-amber-800/80 font-semibold mt-1 inline-block">
             Estimated surplus margin
@@ -178,8 +272,8 @@ export const AdminReports: React.FC = () => {
             </p>
 
             <div className="space-y-3 text-xs sm:text-sm">
-              {Object.keys(todayStockUsage).length > 0 ? (
-                Object.entries(todayStockUsage).map(([id, usage]: [string, any]) => (
+              {Object.keys(periodStockUsage).length > 0 ? (
+                Object.entries(periodStockUsage).map(([id, usage]: [string, any]) => (
                   <div key={id} className="p-3 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between">
                     <div>
                       <h4 className="font-bold text-stone-900">{usage.name}</h4>

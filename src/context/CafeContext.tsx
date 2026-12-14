@@ -26,7 +26,13 @@ import {
 import { INITIAL_USERS } from '../data/initialData';
 import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, query, where } from 'firebase/firestore';
-import { getCafeBusinessDate, getCafeOrderPrefix, getCafeYesterdayDate } from '../utils/dateUtils';
+import {
+  getCafeBusinessDate,
+  getCafeOrderPrefix,
+  getCafeYesterdayDate,
+  isOrderInCafeShift,
+  isRecordInBusinessDate,
+} from '../utils/dateUtils';
 import { getCategoryImageUrl, getMenuItemImage, getOrderItemImage } from '../utils/menuImages';
 import { printKotTicket, KotData } from '../utils/kotGenerator';
 import { sendKotToWifiPrinter } from '../utils/wifiPrint';
@@ -134,6 +140,9 @@ interface CafeContextType {
 
   // Demo Controls
   resetDemoData: () => void;
+
+  // Business Shift Date (6:00 PM - 6:00 AM cycle, resets after 11:59 AM)
+  currentBusinessDate: string;
 
   // Settings
   settings: CafeSettings;
@@ -245,6 +254,16 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Stays true until Firebase Auth resolves — prevents login-page flash on refresh
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [requiresPasswordChange, setRequiresPasswordChange] = useState(false);
+  const [currentBusinessDate, setCurrentBusinessDate] = useState<string>(() => getCafeBusinessDate());
+
+  useEffect(() => {
+    const syncBusinessDate = () => {
+      const latest = getCafeBusinessDate();
+      setCurrentBusinessDate((prev) => (prev !== latest ? latest : prev));
+    };
+    const interval = setInterval(syncBusinessDate, 15000);
+    return () => clearInterval(interval);
+  }, []);
 
   const clearPasswordChangeFlag = () => setRequiresPasswordChange(false);
 
@@ -597,7 +616,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const table = tables.find((t) => t.id === tableId);
     const tableNumStr = table ? table.name : 'Table';
 
-    // Base for order number in YYMMDD format and business date based on 5 PM - 5 AM shift
+    // Base for order number in YYMMDD format and business date based on 6 PM - 6 AM shift
     const now = new Date();
     const businessDate = getCafeBusinessDate(now);
     const prefix = getCafeOrderPrefix(now);
@@ -653,6 +672,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         paymentMethod,
         date: businessDate,
         createdAt: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        createdAtMs: now.getTime(),
       };
 
       // Strip undefined values — Firebase rejects them
@@ -1234,8 +1254,9 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const stockItem = stockItems.find((s) => s.id === stockItemId);
     if (!stockItem || quantity <= 0) return;
 
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const todayStr = getCafeBusinessDate();
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const todayStr = getCafeBusinessDate(now);
 
     const newUsageRecord: MaterialUsageRecord = {
       id: `use-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -1247,6 +1268,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       notes,
       usedAt: timeStr,
       date: todayStr,
+      createdAtMs: now.getTime(),
       loggedBy: currentUser ? `${currentUser.name} (${currentUser.role})` : 'Staff',
     };
 
@@ -1277,12 +1299,22 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Stock Usage calculations from all today's orders and manual usage logs
+  // Stock Usage calculations from today's 6 PM - 6 AM shift orders and manual usage logs
   const todayStockUsage = useMemo(() => {
     const usage: Record<string, { name: string; amount: number; unit: string }> = {};
 
-    // Add usage from manual logs
+    // Add usage from manual/shift logs for the current business date
     materialUsageLogs.forEach((log) => {
+      const isOrderLog = typeof log.purpose === 'string' && log.purpose.startsWith('Order ');
+      const inCurrentShift = isOrderLog
+        ? isOrderInCafeShift(
+            { id: log.id, date: log.date, createdAt: log.usedAt, createdAtMs: log.createdAtMs },
+            currentBusinessDate
+          )
+        : isRecordInBusinessDate(log, currentBusinessDate);
+
+      if (!inCurrentShift) return;
+
       const current = usage[log.stockItemId] || {
         name: log.stockItemName,
         amount: 0,
@@ -1292,9 +1324,9 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       usage[log.stockItemId] = current;
     });
 
-    // Add usage from newly completed orders in this session
+    // Add usage from completed orders in the current 6 PM - 6 AM shift
     orders.forEach((ord) => {
-      if (ord.status === 'completed') {
+      if (ord.status === 'completed' && isOrderInCafeShift(ord, currentBusinessDate)) {
         ord.items.forEach((item) => {
           const mi = menuItems.find((m) => m.id === item.menuItemId || m.name === item.name);
           if (mi?.ingredients) {
@@ -1313,17 +1345,17 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return usage;
-  }, [orders, menuItems, materialUsageLogs]);
+  }, [orders, menuItems, materialUsageLogs, currentBusinessDate]);
 
   // Sync today's stock usage to database
   const prevUsageRef = useRef<string>('');
   useEffect(() => {
     if (currentRole === 'admin' || currentRole === 'admin_kunafa') {
-      const currentString = JSON.stringify(todayStockUsage);
-      if (prevUsageRef.current === currentString) return;
-      prevUsageRef.current = currentString;
+      const syncKey = `${currentBusinessDate}:${JSON.stringify(todayStockUsage)}`;
+      if (prevUsageRef.current === syncKey) return;
+      prevUsageRef.current = syncKey;
 
-      const todayStr = getCafeBusinessDate();
+      const todayStr = currentBusinessDate;
       
       Object.entries(todayStockUsage).forEach(([stockItemId, data]: [string, any]) => {
         const docId = `${todayStr}_${stockItemId}`;
@@ -1337,13 +1369,15 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, { merge: true }).catch(console.error);
       });
     }
-  }, [todayStockUsage, currentRole]);
+  }, [todayStockUsage, currentRole, currentBusinessDate]);
 
   // Expenses
   const addExpense = (exp: Omit<Expense, 'id'>) => {
+    const now = Date.now();
     const newExp: Expense = {
       ...exp,
-      id: `exp-${Date.now()}`,
+      id: `exp-${now}`,
+      createdAtMs: exp.createdAtMs ?? now,
     };
     setDoc(doc(db, 'expenses', newExp.id), newExp).catch(console.error);
     addNotification(`New expense added: ${newExp.name} (₹${newExp.amount})`, 'admin');
@@ -1728,6 +1762,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         upaadRecords,
         salaryHistory,
         notifications,
+        currentBusinessDate,
         settings,
         updateSettings,
         login,

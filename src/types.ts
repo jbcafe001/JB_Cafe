@@ -109,6 +109,7 @@ export interface Order {
   notes?: string;
   date: string;          // ISO date YYYY-MM-DD
   createdAt: string;     // ISO or readable
+  createdAtMs?: number;  // Exact creation epoch timestamp (ms)
   preparingAt?: string;
   readyAt?: string;
   servedAt?: string;     // when waiter serves to table
@@ -163,6 +164,7 @@ export interface MaterialUsageRecord {
   notes?: string;
   usedAt: string;
   date: string;
+  createdAtMs?: number;
   loggedBy?: string;
 }
 
@@ -191,6 +193,7 @@ export interface Expense {
   amount: number;
   category: ExpenseCategory;
   date: string;
+  createdAtMs?: number;
   note?: string;
   brand?: 'JB Cafe' | 'KUNAFA';
 }

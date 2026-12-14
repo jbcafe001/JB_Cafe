@@ -11,14 +11,18 @@ import {
   ArrowUpRight,
   Plus,
 } from 'lucide-react';
-import { getCafeBusinessDate, getCafeYesterdayDate } from '../../utils/dateUtils';
+import {
+  isOrderInCafeShift,
+  isRecordInBusinessDate,
+  getOrderHour,
+} from '../../utils/dateUtils';
 
 interface AdminDashboardProps {
   onNavigate: (tab: string) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
-  const { filteredOrders: allOrders, menuItems, expenses, stockItems, tables, staffMembers, upaadRecords, salaryHistory, currentRole } = useCafe();
+  const { filteredOrders: allOrders, menuItems, expenses, stockItems, tables, staffMembers, upaadRecords, salaryHistory, currentRole, currentBusinessDate } = useCafe();
 
   const [brandFilter, setBrandFilter] = useState<'All' | 'JB Cafe' | 'KUNAFA'>(
     currentRole === 'admin_kunafa' ? 'KUNAFA' : 'All'
@@ -35,20 +39,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     });
   }, [allOrders, brandFilter, menuItems]);
 
-  const todayBusinessDate = getCafeBusinessDate();
-  // When it is after 5 PM, orders placed during this calendar day (before 5 PM)
-  // belong to yesterday's business date, but orders placed AFTER 5 PM today belong
-  // to today's business date (i.e. tomorrow's calendar date per the date utility).
-  // So we need to also include orders whose o.date equals the current calendar day.
-  const calendarToday = new Date();
-  const calendarTodayStr = `${calendarToday.getFullYear()}-${String(calendarToday.getMonth() + 1).padStart(2, '0')}-${String(calendarToday.getDate()).padStart(2, '0')}`;
-
-  // Completed orders for current cafe business cycle (5 PM to 5 AM)
-  // Include both todayBusinessDate AND calendarToday so that orders placed any time
-  // today (before AND after the 5 PM cutoff) show on today's dashboard.
-  const completedOrders = orders.filter((o) =>
-    o.status === 'completed' &&
-    (!o.date || o.date === todayBusinessDate || o.date === calendarTodayStr)
+  // Completed orders strictly for current cafe business shift (6:00 PM to next day 6:00 AM, resets after 11:59 AM)
+  const completedOrders = orders.filter(
+    (o) => o.status === 'completed' && isOrderInCafeShift(o, currentBusinessDate)
   );
 
   // Refined total sales based on brand filter (only summing the relevant items)
@@ -72,7 +65,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   const avgOrderValue = todayOrdersCount > 0 ? Math.round(todaySales / todayOrdersCount) : 0;
 
   // Today's expenses for current cafe business cycle
-  const todayExpenses = expenses.filter(e => !e.date || e.date === todayBusinessDate || e.date === calendarTodayStr).reduce((sum, e) => sum + e.amount, 0);
+  const todayExpenses = expenses
+    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate))
+    .reduce((sum, e) => sum + e.amount, 0);
   const estimatedNet = todaySales - todayExpenses;
 
   // Low stock items
@@ -111,43 +106,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   const upcomingSalaries = staffPayables.filter((s) => !s.isPaid).slice(0, 4);
 
-  // Hourly Sales Data for Chart (8 AM to 8 PM)
+  // Hourly Sales Data for Chart (6 PM to 6 AM cafe shift)
+  const shiftHours = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6];
   const hourlyLabels = [
-    '8 AM',
-    '9 AM',
-    '10 AM',
-    '11 AM',
-    '12 PM',
-    '1 PM',
-    '2 PM',
-    '3 PM',
-    '4 PM',
-    '5 PM',
     '6 PM',
     '7 PM',
     '8 PM',
+    '9 PM',
+    '10 PM',
+    '11 PM',
+    '12 AM',
+    '1 AM',
+    '2 AM',
+    '3 AM',
+    '4 AM',
+    '5 AM',
+    '6 AM',
   ];
 
-  const hourlySales = new Array(13).fill(0);
+  const hourlySales = new Array(shiftHours.length).fill(0);
   completedOrders.forEach((o) => {
-    const timeStr = o.completedAt || o.createdAt;
-    if (!timeStr) return;
-
-    let hour = -1;
-    if (timeStr.includes('T') || timeStr.includes('-')) {
-      const d = new Date(timeStr);
-      if (!isNaN(d.getTime())) hour = d.getHours();
-    } else {
-      const match = timeStr.match(/(\d+):/);
-      if (match) {
-        let h = parseInt(match[1], 10);
-        if (timeStr.toUpperCase().includes('PM') && h < 12) h += 12;
-        if (timeStr.toUpperCase().includes('AM') && h === 12) h = 0;
-        hour = h;
-      }
-    }
-
-    if (hour >= 8 && hour <= 20) {
+    const hour = getOrderHour(o);
+    const hourIdx = shiftHours.indexOf(hour);
+    if (hourIdx !== -1) {
       // Extract brand-specific total if needed, or use order total
       let salesToAdd = o.total;
 
@@ -160,7 +141,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         salesToAdd = o.items.filter(i => jbItemNames.has(i.name)).reduce((sum, i) => sum + (i.price * i.quantity), 0);
       }
 
-      hourlySales[hour - 8] += salesToAdd;
+      hourlySales[hourIdx] += salesToAdd;
     }
   });
   const maxSaleHour = Math.max(...hourlySales, 1);

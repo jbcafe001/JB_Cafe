@@ -11,21 +11,25 @@ import {
   ArrowDownUp,
   Download,
 } from 'lucide-react';
-import { getCafeBusinessDate, getCafeYesterdayDate } from '../../utils/dateUtils';
+import {
+  shiftDateByDays,
+  isOrderInCafeShift,
+  getOrderShiftBusinessDate,
+} from '../../utils/dateUtils';
 
 type DateFilter = 'All Time' | 'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'Custom Date';
 
 export const AdminSales: React.FC = () => {
-  const { filteredOrders: orders, menuItems, currentRole } = useCafe();
+  const { filteredOrders: orders, menuItems, currentRole, currentBusinessDate } = useCafe();
   const [selectedFilter, setSelectedFilter] = useState<DateFilter>('All Time');
-  const [customDate, setCustomDate] = useState(getCafeBusinessDate());
+  const [customDate, setCustomDate] = useState(currentBusinessDate);
   const [brandFilter, setBrandFilter] = useState<'All' | 'JB Cafe' | 'KUNAFA'>(
     currentRole === 'admin_kunafa' ? 'KUNAFA' : 'All'
   );
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
-  const todayStr = getCafeBusinessDate();
-  const yesterdayStr = getCafeYesterdayDate();
+  const todayStr = currentBusinessDate;
+  const yesterdayStr = shiftDateByDays(currentBusinessDate, -1);
 
   // Filter completed orders according to selection
   const filteredOrders = useMemo(() => {
@@ -36,17 +40,20 @@ export const AdminSales: React.FC = () => {
     if (selectedFilter === 'All Time') {
       // no-op, keep all
     } else if (selectedFilter === 'Today') {
-      finalOrders = completed.filter((o) => o.date === todayStr);
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, todayStr));
     } else if (selectedFilter === 'Yesterday') {
-      finalOrders = completed.filter((o) => o.date === yesterdayStr);
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, yesterdayStr));
     } else if (selectedFilter === 'This Week') {
-      const oneWeekAgo = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
-      finalOrders = completed.filter((o) => o.date >= oneWeekAgo && o.date <= todayStr);
+      const oneWeekAgo = shiftDateByDays(todayStr, -6);
+      finalOrders = completed.filter((o) => {
+        const shiftDate = getOrderShiftBusinessDate(o);
+        return shiftDate >= oneWeekAgo && shiftDate <= todayStr;
+      });
     } else if (selectedFilter === 'This Month') {
       const currentMonth = todayStr.substring(0, 7);
-      finalOrders = completed.filter((o) => o.date.startsWith(currentMonth));
+      finalOrders = completed.filter((o) => getOrderShiftBusinessDate(o).startsWith(currentMonth));
     } else if (selectedFilter === 'Custom Date') {
-      finalOrders = completed.filter((o) => o.date === customDate);
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, customDate));
     }
 
     if (brandFilter !== 'All') {
