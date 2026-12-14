@@ -16,6 +16,7 @@ import {
   isRecordInBusinessDate,
   getOrderHour,
   compareOrdersNewestFirst,
+  getShiftChartHours,
 } from '../../utils/dateUtils';
 
 interface AdminDashboardProps {
@@ -23,7 +24,7 @@ interface AdminDashboardProps {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
-  const { filteredOrders: allOrders, menuItems, expenses, stockItems, tables, staffMembers, upaadRecords, salaryHistory, currentRole, currentBusinessDate } = useCafe();
+  const { filteredOrders: allOrders, menuItems, expenses, stockItems, tables, staffMembers, upaadRecords, salaryHistory, currentRole, currentBusinessDate, shiftConfig } = useCafe();
 
   const [brandFilter, setBrandFilter] = useState<'All' | 'JB Cafe' | 'KUNAFA'>(
     currentRole === 'admin_kunafa' ? 'KUNAFA' : 'All'
@@ -40,9 +41,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     });
   }, [allOrders, brandFilter, menuItems]);
 
-  // Completed orders strictly for current cafe business shift (6:00 PM to next day 6:00 AM, resets after 11:59 AM)
+  // Completed orders strictly for current cafe business shift
   const completedOrders = orders.filter(
-    (o) => o.status === 'completed' && isOrderInCafeShift(o, currentBusinessDate)
+    (o) => o.status === 'completed' && isOrderInCafeShift(o, currentBusinessDate, shiftConfig)
   );
 
   // Refined total sales based on brand filter (only summing the relevant items)
@@ -67,7 +68,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   // Today's expenses for current cafe business cycle
   const todayExpenses = expenses
-    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate))
+    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate, shiftConfig))
     .reduce((sum, e) => sum + e.amount, 0);
   const estimatedNet = todaySales - todayExpenses;
 
@@ -107,23 +108,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   const upcomingSalaries = staffPayables.filter((s) => !s.isPaid).slice(0, 4);
 
-  // Hourly Sales Data for Chart (6 PM to 6 AM cafe shift)
-  const shiftHours = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6];
-  const hourlyLabels = [
-    '6 PM',
-    '7 PM',
-    '8 PM',
-    '9 PM',
-    '10 PM',
-    '11 PM',
-    '12 AM',
-    '1 AM',
-    '2 AM',
-    '3 AM',
-    '4 AM',
-    '5 AM',
-    '6 AM',
-  ];
+  // Hourly Sales Data for Chart (follows configured cafe shift hours)
+  const shiftHours = getShiftChartHours(shiftConfig);
+  const hourlyLabels = shiftHours.map((h) => {
+    const period = h >= 12 ? 'PM' : 'AM';
+    const displayH = h % 12 === 0 ? 12 : h % 12;
+    return `${displayH} ${period}`;
+  });
 
   const hourlySales = new Array(shiftHours.length).fill(0);
   completedOrders.forEach((o) => {

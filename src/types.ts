@@ -264,6 +264,10 @@ export interface CafeSettings {
   outletTerminal: string;
   taxConfig: string;
   logoUrl?: string;
+  // Cafe Operating Shift & Daily Analytics Reset Timing (24h "HH:MM")
+  shiftStartTime?: string; // e.g. "18:00" (6:00 PM)
+  shiftEndTime?: string;   // e.g. "06:00" (6:00 AM next day)
+  shiftResetTime?: string; // e.g. "12:00" (resets after 11:59 AM)
   // TVS RP 3230 ABW Network / Wi-Fi Thermal Printer Configuration
   printerIp?: string;
   printerPort?: number;

@@ -25,7 +25,7 @@ const CATEGORIES: ExpenseCategory[] = [
 ];
 
 export const AdminExpenses: React.FC = () => {
-  const { expenses, addExpense, currentUser, currentBusinessDate } = useCafe();
+  const { expenses, addExpense, currentUser, currentBusinessDate, shiftConfig } = useCafe();
 
   const isKunafaAdmin = currentUser?.role === 'admin_kunafa';
 
@@ -50,7 +50,7 @@ export const AdminExpenses: React.FC = () => {
 
   // Summaries
   const todayTotal = displayedExpenses
-    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate))
+    .filter((e) => isRecordInBusinessDate(e, currentBusinessDate, shiftConfig))
     .reduce((sum, e) => sum + e.amount, 0);
 
   // For demo, weekly is all current expenses

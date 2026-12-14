@@ -20,8 +20,10 @@ import {
   Cable,
   Smartphone,
   Monitor,
+  Clock,
 } from 'lucide-react';
 import { sendTestPrintToWifi } from '../../utils/wifiPrint';
+import { DEFAULT_SHIFT_CONFIG, formatTime12h, isOvernightShift } from '../../utils/dateUtils';
 
 export const AdminSettings: React.FC = () => {
   const { resetDemoData, settings, updateSettings, currentRole, isAutoPrintStation, toggleAutoPrintStation } = useCafe();
@@ -50,11 +52,23 @@ export const AdminSettings: React.FC = () => {
     updateSettings({
       ...profile,
       printerMode: profile.printerMode || 'tablet_mobile',
+      shiftStartTime: profile.shiftStartTime || DEFAULT_SHIFT_CONFIG.startTime,
+      shiftEndTime: profile.shiftEndTime || DEFAULT_SHIFT_CONFIG.endTime,
+      shiftResetTime: profile.shiftResetTime || DEFAULT_SHIFT_CONFIG.resetTime,
     });
     setTimeout(() => {
       setIsSaving(false);
     }, 600);
   };
+
+  const activeShiftStart = profile.shiftStartTime || DEFAULT_SHIFT_CONFIG.startTime;
+  const activeShiftEnd = profile.shiftEndTime || DEFAULT_SHIFT_CONFIG.endTime;
+  const activeShiftReset = profile.shiftResetTime || DEFAULT_SHIFT_CONFIG.resetTime;
+  const isOvernight = isOvernightShift({
+    startTime: activeShiftStart,
+    endTime: activeShiftEnd,
+    resetTime: activeShiftReset,
+  });
 
   const handleTestPrint = async () => {
     setTestPrintStatus({ loading: true });
@@ -173,6 +187,103 @@ export const AdminSettings: React.FC = () => {
               className={`w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl font-medium text-stone-700 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all ${isKunafaAdmin ? 'opacity-70 cursor-not-allowed' : ''}`}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Café Shift & Daily Analytics Timing Card */}
+      <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-extrabold text-stone-900 text-sm flex items-center space-x-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              <span>Café Shift &amp; Daily Analytics Timing</span>
+            </h3>
+            <p className="text-xs text-stone-500 mt-0.5">
+              Set operating shift hours for Dashboard, Reports, Sales, Item Sales &amp; Stock analytics (adjust anytime during peak season)
+            </p>
+          </div>
+          {!isKunafaAdmin && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const updated = {
+                    ...profile,
+                    shiftStartTime: DEFAULT_SHIFT_CONFIG.startTime,
+                    shiftEndTime: DEFAULT_SHIFT_CONFIG.endTime,
+                    shiftResetTime: DEFAULT_SHIFT_CONFIG.resetTime,
+                  };
+                  setProfile(updated);
+                  updateSettings({
+                    shiftStartTime: DEFAULT_SHIFT_CONFIG.startTime,
+                    shiftEndTime: DEFAULT_SHIFT_CONFIG.endTime,
+                    shiftResetTime: DEFAULT_SHIFT_CONFIG.resetTime,
+                  });
+                }}
+                className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl border border-stone-200 transition-colors cursor-pointer"
+              >
+                Default (6 PM – 6 AM)
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveProfile}
+                disabled={isSaving}
+                className="px-4 py-1.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                {isSaving ? 'Saving...' : 'Save Timing'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <label className="block text-stone-500 font-semibold mb-1">
+              Opening Time (Shift Start)
+            </label>
+            <input
+              type="time"
+              value={activeShiftStart}
+              onChange={(e) => setProfile({ ...profile, shiftStartTime: e.target.value })}
+              disabled={isKunafaAdmin}
+              className={`w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all ${isKunafaAdmin ? 'opacity-70 cursor-not-allowed' : ''}`}
+            />
+          </div>
+
+          <div>
+            <label className="block text-stone-500 font-semibold mb-1">
+              Closing Time (Shift End)
+            </label>
+            <input
+              type="time"
+              value={activeShiftEnd}
+              onChange={(e) => setProfile({ ...profile, shiftEndTime: e.target.value })}
+              disabled={isKunafaAdmin}
+              className={`w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all ${isKunafaAdmin ? 'opacity-70 cursor-not-allowed' : ''}`}
+            />
+          </div>
+
+          <div>
+            <label className="block text-stone-500 font-semibold mb-1">
+              Daily Analytics Reset Time
+            </label>
+            <input
+              type="time"
+              value={activeShiftReset}
+              onChange={(e) => setProfile({ ...profile, shiftResetTime: e.target.value })}
+              disabled={isKunafaAdmin}
+              className={`w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all ${isKunafaAdmin ? 'opacity-70 cursor-not-allowed' : ''}`}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 bg-amber-50/80 border border-amber-200/80 rounded-xl px-3.5 py-2.5 text-xs text-amber-950">
+          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+          <span>
+            Active Cycle: <strong>Today {formatTime12h(activeShiftStart)}</strong> →{' '}
+            <strong>{isOvernight ? 'Next Day' : 'Same Day'} {formatTime12h(activeShiftEnd)}</strong>
+            {' '}• Daily reports reset at <strong>{formatTime12h(activeShiftReset)}</strong>
+          </span>
         </div>
       </div>
 

@@ -12,10 +12,11 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import {
-  shiftDateByDays,
   formatShortDate,
   filterCompletedOrdersByTimeframe,
   ReportTimeframe,
+  getShiftEndDate,
+  formatTime12h,
 } from '../../utils/dateUtils';
 import { getMenuItemImage, getOrderItemImage } from '../../utils/menuImages';
 import { CustomSelect } from '../common/CustomSelect';
@@ -39,6 +40,7 @@ export const AdminItemSales: React.FC = () => {
     filteredMenuItems,
     currentRole,
     currentBusinessDate,
+    shiftConfig,
   } = useCafe();
 
   const [timeframe, setTimeframe] = useState<ReportTimeframe>('Daily');
@@ -74,8 +76,9 @@ export const AdminItemSales: React.FC = () => {
       dailyDate: effectiveDailyDate,
       rangeStart,
       rangeEnd,
+      shiftConfig,
     });
-  }, [orders, timeframe, currentBusinessDate, effectiveDailyDate, rangeStart, rangeEnd]);
+  }, [orders, timeframe, currentBusinessDate, effectiveDailyDate, rangeStart, rangeEnd, shiftConfig]);
 
   const { itemsSummary, availableCategories } = useMemo(() => {
     const menuById = new Map<string, MenuItem>(menuItems.map((m) => [m.id, m]));
@@ -194,7 +197,7 @@ export const AdminItemSales: React.FC = () => {
             ITEM-WISE SALES
           </h2>
           <p className="text-xs text-stone-500">
-            Detailed item quantities sold during the 6:00 PM – 6:00 AM café shift
+            Detailed item quantities sold during the {formatTime12h(shiftConfig.startTime)} – {formatTime12h(shiftConfig.endTime)} café shift
           </p>
         </div>
 
@@ -231,8 +234,8 @@ export const AdminItemSales: React.FC = () => {
                 className="px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
               />
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {formatShortDate(effectiveDailyDate)} 6:00 PM →{' '}
-                {formatShortDate(shiftDateByDays(effectiveDailyDate, 1))} 6:00 AM
+                {formatShortDate(effectiveDailyDate)} {formatTime12h(shiftConfig.startTime)} →{' '}
+                {formatShortDate(getShiftEndDate(effectiveDailyDate, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
               </span>
               {selectedDailyDate && selectedDailyDate !== currentBusinessDate && (
                 <button
@@ -267,8 +270,8 @@ export const AdminItemSales: React.FC = () => {
                 />
               </div>
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {formatShortDate(rangeStart)} 6:00 PM →{' '}
-                {formatShortDate(shiftDateByDays(rangeEnd, 1))} 6:00 AM
+                {formatShortDate(rangeStart)} {formatTime12h(shiftConfig.startTime)} →{' '}
+                {formatShortDate(getShiftEndDate(rangeEnd, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
               </span>
               {(fromDate !== currentBusinessDate || toDate !== currentBusinessDate) && (
                 <button

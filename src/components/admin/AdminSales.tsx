@@ -21,7 +21,7 @@ import {
 type DateFilter = 'All Time' | 'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'Custom Date';
 
 export const AdminSales: React.FC = () => {
-  const { filteredOrders: orders, menuItems, currentRole, currentBusinessDate } = useCafe();
+  const { filteredOrders: orders, menuItems, currentRole, currentBusinessDate, shiftConfig } = useCafe();
   const [selectedFilter, setSelectedFilter] = useState<DateFilter>('All Time');
   const [customDate, setCustomDate] = useState(currentBusinessDate);
   const [brandFilter, setBrandFilter] = useState<'All' | 'JB Cafe' | 'KUNAFA'>(
@@ -41,20 +41,20 @@ export const AdminSales: React.FC = () => {
     if (selectedFilter === 'All Time') {
       // no-op, keep all
     } else if (selectedFilter === 'Today') {
-      finalOrders = completed.filter((o) => isOrderInCafeShift(o, todayStr));
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, todayStr, shiftConfig));
     } else if (selectedFilter === 'Yesterday') {
-      finalOrders = completed.filter((o) => isOrderInCafeShift(o, yesterdayStr));
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, yesterdayStr, shiftConfig));
     } else if (selectedFilter === 'This Week') {
       const oneWeekAgo = shiftDateByDays(todayStr, -6);
       finalOrders = completed.filter((o) => {
-        const shiftDate = getOrderShiftBusinessDate(o);
+        const shiftDate = getOrderShiftBusinessDate(o, shiftConfig);
         return shiftDate >= oneWeekAgo && shiftDate <= todayStr;
       });
     } else if (selectedFilter === 'This Month') {
       const currentMonth = todayStr.substring(0, 7);
-      finalOrders = completed.filter((o) => getOrderShiftBusinessDate(o).startsWith(currentMonth));
+      finalOrders = completed.filter((o) => getOrderShiftBusinessDate(o, shiftConfig).startsWith(currentMonth));
     } else if (selectedFilter === 'Custom Date') {
-      finalOrders = completed.filter((o) => isOrderInCafeShift(o, customDate));
+      finalOrders = completed.filter((o) => isOrderInCafeShift(o, customDate, shiftConfig));
     }
 
     if (brandFilter !== 'All') {
@@ -66,7 +66,7 @@ export const AdminSales: React.FC = () => {
     }
 
     return finalOrders;
-  }, [orders, selectedFilter, customDate, todayStr, yesterdayStr, brandFilter, menuItems])
+  }, [orders, selectedFilter, customDate, todayStr, yesterdayStr, brandFilter, menuItems, shiftConfig])
   .sort(compareOrdersNewestFirst);
 
   // Aggregations

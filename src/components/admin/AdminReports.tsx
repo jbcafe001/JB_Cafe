@@ -16,6 +16,8 @@ import {
   formatShortDate,
   filterCompletedOrdersByTimeframe,
   ReportTimeframe,
+  getShiftEndDate,
+  formatTime12h,
 } from '../../utils/dateUtils';
 
 export const AdminReports: React.FC = () => {
@@ -26,6 +28,7 @@ export const AdminReports: React.FC = () => {
     materialUsageLogs,
     todayStockUsage,
     currentBusinessDate,
+    shiftConfig,
   } = useCafe();
   const [timeframe, setTimeframe] = useState<ReportTimeframe>('Daily');
   const [selectedDailyDate, setSelectedDailyDate] = useState<string | null>(null);
@@ -46,15 +49,16 @@ export const AdminReports: React.FC = () => {
       dailyDate: effectiveDailyDate,
       rangeStart,
       rangeEnd,
+      shiftConfig,
     });
-  }, [orders, timeframe, effectiveDailyDate, currentBusinessDate, rangeStart, rangeEnd]);
+  }, [orders, timeframe, effectiveDailyDate, currentBusinessDate, rangeStart, rangeEnd, shiftConfig]);
 
   const periodExpenses = useMemo(() => {
     return expenses.filter((e) => {
       if (timeframe === 'Daily') {
-        return isRecordInBusinessDate(e, effectiveDailyDate);
+        return isRecordInBusinessDate(e, effectiveDailyDate, shiftConfig);
       }
-      const effDate = getEffectiveDatedRecordDate(e);
+      const effDate = getEffectiveDatedRecordDate(e, shiftConfig);
       if (timeframe === 'Weekly') {
         return effDate >= weekStartDate && effDate <= currentBusinessDate;
       }
@@ -63,7 +67,7 @@ export const AdminReports: React.FC = () => {
       }
       return effDate >= rangeStart && effDate <= rangeEnd;
     });
-  }, [expenses, timeframe, effectiveDailyDate, weekStartDate, currentBusinessDate, currentMonthPrefix, rangeStart, rangeEnd]);
+  }, [expenses, timeframe, effectiveDailyDate, weekStartDate, currentBusinessDate, currentMonthPrefix, rangeStart, rangeEnd, shiftConfig]);
 
   const periodStockUsage = useMemo(() => {
     if (timeframe === 'Daily' && effectiveDailyDate === currentBusinessDate) {
@@ -79,11 +83,12 @@ export const AdminReports: React.FC = () => {
         inRange = isOrderLog
           ? isOrderInCafeShift(
               { id: log.id, date: log.date, createdAt: log.usedAt, createdAtMs: log.createdAtMs },
-              effectiveDailyDate
+              effectiveDailyDate,
+              shiftConfig
             )
-          : isRecordInBusinessDate(log, effectiveDailyDate);
+          : isRecordInBusinessDate(log, effectiveDailyDate, shiftConfig);
       } else {
-        const effDate = getEffectiveDatedRecordDate(log);
+        const effDate = getEffectiveDatedRecordDate(log, shiftConfig);
         if (timeframe === 'Weekly') {
           inRange = effDate >= weekStartDate && effDate <= currentBusinessDate;
         } else if (timeframe === 'Monthly') {
@@ -133,6 +138,7 @@ export const AdminReports: React.FC = () => {
     currentMonthPrefix,
     rangeStart,
     rangeEnd,
+    shiftConfig,
   ]);
 
   const totalSales = completed.reduce((sum, o) => sum + o.total, 0);
@@ -203,7 +209,7 @@ export const AdminReports: React.FC = () => {
                 className="px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
               />
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {formatShortDate(effectiveDailyDate)} 6:00 PM → {formatShortDate(shiftDateByDays(effectiveDailyDate, 1))} 6:00 AM
+                {formatShortDate(effectiveDailyDate)} {formatTime12h(shiftConfig.startTime)} → {formatShortDate(getShiftEndDate(effectiveDailyDate, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
               </span>
               {selectedDailyDate && selectedDailyDate !== currentBusinessDate && (
                 <button
@@ -238,7 +244,7 @@ export const AdminReports: React.FC = () => {
                 />
               </div>
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {formatShortDate(rangeStart)} 6:00 PM → {formatShortDate(shiftDateByDays(rangeEnd, 1))} 6:00 AM
+                {formatShortDate(rangeStart)} {formatTime12h(shiftConfig.startTime)} → {formatShortDate(getShiftEndDate(rangeEnd, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
               </span>
               {(fromDate !== currentBusinessDate || toDate !== currentBusinessDate) && (
                 <button

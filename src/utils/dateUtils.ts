@@ -1,16 +1,47 @@
 /**
- * Cafe operates on a 6:00 PM to next day 6:00 AM shift cycle:
- * - A business shift for date D runs from D 6:00 PM (18:00) to (D + 1) 6:00 AM (06:00).
- * - Daily analytics for shift D remain visible until (D + 1) 11:59 AM,
- *   and reset at (D + 1) 12:00 PM (noon) when the next business date (D + 1) begins.
+ * Cafe operates on a configurable shift cycle (default: 6:00 PM to next day 6:00 AM,
+ * with daily analytics resetting at 12:00 PM / right after 11:59 AM).
  *
- * Example:
+ * Example (default 18:00 -> 06:00, reset 12:00):
  * - 14/12/2026 6:00 PM to 15/12/2026 6:00 AM -> sales belong to business date 2026-12-14.
  * - Viewing daily analytics from 14/12/2026 6:00 PM until 15/12/2026 11:59 AM
  *   shows the 14/12 6:00 PM – 15/12 6:00 AM shift data.
  * - At 15/12/2026 12:00 PM (right after 11:59 AM), business date becomes 2026-12-15
  *   and daily analytics reset.
  */
+
+export interface CafeShiftConfig {
+  startTime: string; // 24h "HH:MM", default "18:00"
+  endTime: string;   // 24h "HH:MM", default "06:00"
+  resetTime: string; // 24h "HH:MM", default "12:00"
+}
+
+export const DEFAULT_SHIFT_CONFIG: CafeShiftConfig = {
+  startTime: '18:00',
+  endTime: '06:00',
+  resetTime: '12:00',
+};
+
+export function parseHHMM(timeStr?: string, fallback: string = '18:00'): { hour: number; minute: number; totalMinutes: number } {
+  const source = timeStr && /^\d{1,2}:\d{2}$/.test(timeStr.trim()) ? timeStr.trim() : fallback;
+  const [hRaw, mRaw] = source.split(':').map(Number);
+  const hour = Number.isFinite(hRaw) ? Math.max(0, Math.min(23, hRaw)) : 0;
+  const minute = Number.isFinite(mRaw) ? Math.max(0, Math.min(59, mRaw)) : 0;
+  return { hour, minute, totalMinutes: hour * 60 + minute };
+}
+
+export function formatTime12h(timeStr?: string): string {
+  const { hour, minute } = parseHHMM(timeStr, '18:00');
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
+  return `${displayHour}:${String(minute).padStart(2, '0')} ${period}`;
+}
+
+export function isOvernightShift(config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG): boolean {
+  const start = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime).totalMinutes;
+  const end = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime).totalMinutes;
+  return start >= end;
+}
 
 export function formatLocalDateStr(d: Date): string {
   const year = d.getFullYear();
@@ -25,24 +56,57 @@ export function shiftDateByDays(dateStr: string, deltaDays: number): string {
   return formatLocalDateStr(dt);
 }
 
-export function getCafeBusinessDate(d: Date = new Date()): string {
+export function getShiftEndDate(businessDateStr: string, config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG): string {
+  return isOvernightShift(config) ? shiftDateByDays(businessDateStr, 1) : businessDateStr;
+}
+
+export function getCafeBusinessDate(
+  d: Date = new Date(),
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): string {
   const target = new Date(d);
-  if (target.getHours() < 12) {
-    // 12:00 AM through 11:59:59 AM still belongs to the previous day's evening shift
-    target.setDate(target.getDate() - 1);
+  const startMins = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime).totalMinutes;
+  const endMins = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime).totalMinutes;
+  const resetMins = parseHHMM(config.resetTime, DEFAULT_SHIFT_CONFIG.resetTime).totalMinutes;
+  const nowMins = target.getHours() * 60 + target.getMinutes();
+
+  if (startMins >= endMins) {
+    // Overnight shift: reset happens between endTime and startTime
+    const effectiveReset = Math.min(startMins, Math.max(endMins, resetMins));
+    if (nowMins < effectiveReset) {
+      target.setDate(target.getDate() - 1);
+    }
+  } else {
+    // Same-day shift
+    if (resetMins <= startMins) {
+      if (nowMins < resetMins) {
+        target.setDate(target.getDate() - 1);
+      }
+    } else if (resetMins >= endMins) {
+      if (nowMins >= resetMins) {
+        target.setDate(target.getDate() + 1);
+      }
+    }
   }
+
   return formatLocalDateStr(target);
 }
 
-export function getCafeYesterdayDate(d: Date = new Date()): string {
-  return shiftDateByDays(getCafeBusinessDate(d), -1);
+export function getCafeYesterdayDate(
+  d: Date = new Date(),
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): string {
+  return shiftDateByDays(getCafeBusinessDate(d, config), -1);
 }
 
 /**
  * Returns YYMMDD prefix for order numbers based on cafe business date (e.g. 261214).
  */
-export function getCafeOrderPrefix(d: Date = new Date()): string {
-  const dateStr = getCafeBusinessDate(d);
+export function getCafeOrderPrefix(
+  d: Date = new Date(),
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): string {
+  const dateStr = getCafeBusinessDate(d, config);
   const [year, month, day] = dateStr.split('-');
   return `${year.slice(-2)}${month}${day}`;
 }
@@ -105,13 +169,43 @@ export function compareOrdersNewestFirst(
 }
 
 /**
- * Returns [startMs, endMs] for a business date's 6:00 PM to next-day 6:00 AM shift.
+ * Returns [startMs, endMs] for a business date's configured shift.
  */
-export function getCafeShiftBounds(businessDateStr: string): { startMs: number; endMs: number } {
+export function getCafeShiftBounds(
+  businessDateStr: string,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): { startMs: number; endMs: number } {
   const [y, m, day] = businessDateStr.split('-').map(Number);
-  const startMs = new Date(y, m - 1, day, 18, 0, 0, 0).getTime();
-  const endMs = new Date(y, m - 1, day + 1, 6, 0, 59, 999).getTime();
+  const start = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime);
+  const end = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime);
+  const endDayOffset = start.totalMinutes >= end.totalMinutes ? 1 : 0;
+
+  const startMs = new Date(y, m - 1, day, start.hour, start.minute, 0, 0).getTime();
+  const endMs = new Date(y, m - 1, day + endDayOffset, end.hour, end.minute, 59, 999).getTime();
   return { startMs, endMs };
+}
+
+/**
+ * Generates ordered hour numbers (0-23) covered by the configured shift for Sales Velocity chart.
+ */
+export function getShiftChartHours(config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG): number[] {
+  const startHour = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime).hour;
+  const endHour = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime).hour;
+  const hours: number[] = [];
+
+  if (startHour === endHour) {
+    for (let i = 0; i < 24; i++) hours.push((startHour + i) % 24);
+    return hours;
+  }
+
+  let h = startHour;
+  while (true) {
+    hours.push(h);
+    if (h === endHour) break;
+    h = (h + 1) % 24;
+    if (hours.length >= 24) break;
+  }
+  return hours;
 }
 
 /**
@@ -156,61 +250,79 @@ export function parseTimeHourMinute(timeStr?: string): { hour: number; minute: n
   return { hour, minute };
 }
 
-export function isTimeWithinCafeHours(hour: number, minute: number = 0): boolean {
-  return hour >= 18 || hour < 6 || (hour === 6 && minute === 0);
+export function isTimeWithinCafeHours(
+  hour: number,
+  minute: number = 0,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): boolean {
+  const mins = hour * 60 + minute;
+  const startMins = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime).totalMinutes;
+  const endMins = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime).totalMinutes;
+
+  if (startMins >= endMins) {
+    return mins >= startMins || mins <= endMins;
+  }
+  return mins >= startMins && mins <= endMins;
 }
 
 /**
- * Checks whether an order belongs strictly to the given businessDate's 6:00 PM – next day 6:00 AM shift.
+ * Checks whether an order belongs strictly to the given businessDate's configured shift.
  */
 export function isOrderInCafeShift(
   order: { id?: string; date?: string; createdAt?: string; createdAtMs?: number },
-  businessDateStr: string
+  businessDateStr: string,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
 ): boolean {
   const ts = order.createdAtMs ?? extractRecordTimestampMs(order.id, order.createdAt);
   if (ts !== null) {
-    const { startMs, endMs } = getCafeShiftBounds(businessDateStr);
+    const { startMs, endMs } = getCafeShiftBounds(businessDateStr, config);
     return ts >= startMs && ts <= endMs;
   }
 
   if (order.date !== businessDateStr) return false;
   const hm = parseTimeHourMinute(order.createdAt);
   if (!hm) return true;
-  return isTimeWithinCafeHours(hm.hour, hm.minute);
+  return isTimeWithinCafeHours(hm.hour, hm.minute, config);
 }
 
 /**
- * Checks whether an order falls within the cafe's 6:00 PM – 6:00 AM operating hours.
+ * Checks whether an order falls within the configured cafe operating hours.
  */
-export function isOrderWithinCafeShiftHours(order: {
-  id?: string;
-  createdAt?: string;
-  createdAtMs?: number;
-}): boolean {
+export function isOrderWithinCafeShiftHours(
+  order: {
+    id?: string;
+    createdAt?: string;
+    createdAtMs?: number;
+  },
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): boolean {
   const ts = order.createdAtMs ?? extractRecordTimestampMs(order.id, order.createdAt);
   if (ts !== null) {
     const d = new Date(ts);
-    return isTimeWithinCafeHours(d.getHours(), d.getMinutes());
+    return isTimeWithinCafeHours(d.getHours(), d.getMinutes(), config);
   }
   const hm = parseTimeHourMinute(order.createdAt);
   if (!hm) return true;
-  return isTimeWithinCafeHours(hm.hour, hm.minute);
+  return isTimeWithinCafeHours(hm.hour, hm.minute, config);
 }
 
 /**
- * Resolves the cafe business date (YYYY-MM-DD) for an order under the 12:00 PM reset cycle.
+ * Resolves the cafe business date (YYYY-MM-DD) for an order under the configured shift & reset cycle.
  */
-export function getOrderShiftBusinessDate(order: {
-  id?: string;
-  date?: string;
-  createdAt?: string;
-  createdAtMs?: number;
-}): string {
+export function getOrderShiftBusinessDate(
+  order: {
+    id?: string;
+    date?: string;
+    createdAt?: string;
+    createdAtMs?: number;
+  },
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): string {
   const ts = order.createdAtMs ?? extractRecordTimestampMs(order.id, order.createdAt);
   if (ts !== null) {
-    return getCafeBusinessDate(new Date(ts));
+    return getCafeBusinessDate(new Date(ts), config);
   }
-  return order.date || getCafeBusinessDate();
+  return order.date || getCafeBusinessDate(new Date(), config);
 }
 
 /**
@@ -233,13 +345,16 @@ export function getOrderHour(order: {
 /**
  * Resolves effective business date for Expense / MaterialUsageRecord, accounting for legacy >= 5 PM shift-ahead records.
  */
-export function getEffectiveDatedRecordDate(record: {
-  id?: string;
-  date?: string;
-  createdAtMs?: number;
-}): string {
+export function getEffectiveDatedRecordDate(
+  record: {
+    id?: string;
+    date?: string;
+    createdAtMs?: number;
+  },
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): string {
   if (record.createdAtMs !== undefined) {
-    return record.date || getCafeBusinessDate(new Date(record.createdAtMs));
+    return record.date || getCafeBusinessDate(new Date(record.createdAtMs), config);
   }
   const ts = extractRecordTimestampMs(record.id);
   if (ts !== null) {
@@ -251,16 +366,17 @@ export function getEffectiveDatedRecordDate(record: {
         return formatLocalDateStr(d);
       }
     }
-    return record.date || getCafeBusinessDate(d);
+    return record.date || getCafeBusinessDate(d, config);
   }
-  return record.date || getCafeBusinessDate();
+  return record.date || getCafeBusinessDate(new Date(), config);
 }
 
 export function isRecordInBusinessDate(
   record: { id?: string; date?: string; createdAtMs?: number },
-  businessDateStr: string
+  businessDateStr: string,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
 ): boolean {
-  return getEffectiveDatedRecordDate(record) === businessDateStr;
+  return getEffectiveDatedRecordDate(record, config) === businessDateStr;
 }
 
 export type ReportTimeframe = 'Daily' | 'Weekly' | 'Monthly' | 'Custom';
@@ -289,9 +405,11 @@ export function filterCompletedOrdersByTimeframe<T extends {
     dailyDate?: string;
     rangeStart?: string;
     rangeEnd?: string;
+    shiftConfig?: CafeShiftConfig;
   }
 ): T[] {
   const { timeframe, currentBusinessDate } = options;
+  const shiftConfig = options.shiftConfig || DEFAULT_SHIFT_CONFIG;
   const effectiveDailyDate = options.dailyDate || currentBusinessDate;
   const weekStartDate = shiftDateByDays(currentBusinessDate, -6);
   const currentMonthPrefix = currentBusinessDate.slice(0, 7);
@@ -301,10 +419,10 @@ export function filterCompletedOrdersByTimeframe<T extends {
   return orders.filter((o) => {
     if (o.status !== 'completed') return false;
     if (timeframe === 'Daily') {
-      return isOrderInCafeShift(o, effectiveDailyDate);
+      return isOrderInCafeShift(o, effectiveDailyDate, shiftConfig);
     }
-    if (!isOrderWithinCafeShiftHours(o)) return false;
-    const shiftDate = getOrderShiftBusinessDate(o);
+    if (!isOrderWithinCafeShiftHours(o, shiftConfig)) return false;
+    const shiftDate = getOrderShiftBusinessDate(o, shiftConfig);
     if (timeframe === 'Weekly') {
       return shiftDate >= weekStartDate && shiftDate <= currentBusinessDate;
     }
@@ -312,7 +430,7 @@ export function filterCompletedOrdersByTimeframe<T extends {
       return shiftDate.startsWith(currentMonthPrefix);
     }
     if (rStart === rEnd) {
-      return isOrderInCafeShift(o, rStart);
+      return isOrderInCafeShift(o, rStart, shiftConfig);
     }
     return shiftDate >= rStart && shiftDate <= rEnd;
   });

@@ -27,6 +27,8 @@ import { INITIAL_USERS } from '../data/initialData';
 import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, query, where } from 'firebase/firestore';
 import {
+  CafeShiftConfig,
+  DEFAULT_SHIFT_CONFIG,
   formatLocalDateStr,
   getCafeBusinessDate,
   getCafeYesterdayDate,
@@ -143,8 +145,9 @@ interface CafeContextType {
   // Demo Controls
   resetDemoData: () => void;
 
-  // Business Shift Date (6:00 PM - 6:00 AM cycle, resets after 11:59 AM)
+  // Business Shift Date & Config (default 6:00 PM - 6:00 AM cycle, resets after 11:59 AM)
   currentBusinessDate: string;
+  shiftConfig: CafeShiftConfig;
 
   // Settings
   settings: CafeSettings;
@@ -234,7 +237,19 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     outletTerminal: 'Main Dining Floor — POS #01',
     taxConfig: '5% Inclusive CGST + SGST',
     printerMode: 'tablet_mobile',
+    shiftStartTime: DEFAULT_SHIFT_CONFIG.startTime,
+    shiftEndTime: DEFAULT_SHIFT_CONFIG.endTime,
+    shiftResetTime: DEFAULT_SHIFT_CONFIG.resetTime,
   });
+
+  const shiftConfig: CafeShiftConfig = useMemo(
+    () => ({
+      startTime: settings?.shiftStartTime || DEFAULT_SHIFT_CONFIG.startTime,
+      endTime: settings?.shiftEndTime || DEFAULT_SHIFT_CONFIG.endTime,
+      resetTime: settings?.shiftResetTime || DEFAULT_SHIFT_CONFIG.resetTime,
+    }),
+    [settings?.shiftStartTime, settings?.shiftEndTime, settings?.shiftResetTime]
+  );
 
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
@@ -256,16 +271,19 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Stays true until Firebase Auth resolves — prevents login-page flash on refresh
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [requiresPasswordChange, setRequiresPasswordChange] = useState(false);
-  const [currentBusinessDate, setCurrentBusinessDate] = useState<string>(() => getCafeBusinessDate());
+  const [currentBusinessDate, setCurrentBusinessDate] = useState<string>(() =>
+    getCafeBusinessDate(new Date(), DEFAULT_SHIFT_CONFIG)
+  );
 
   useEffect(() => {
     const syncBusinessDate = () => {
-      const latest = getCafeBusinessDate();
+      const latest = getCafeBusinessDate(new Date(), shiftConfig);
       setCurrentBusinessDate((prev) => (prev !== latest ? latest : prev));
     };
+    syncBusinessDate();
     const interval = setInterval(syncBusinessDate, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [shiftConfig]);
 
   const clearPasswordChangeFlag = () => setRequiresPasswordChange(false);
 
@@ -372,7 +390,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // so sequential order numbers never reset or duplicate when earlier orders complete
       const recentOrdersQuery = query(
         collection(db, 'orders'),
-        where('date', '>=', getCafeYesterdayDate())
+        where('date', '>=', getCafeYesterdayDate(new Date(), shiftConfig))
       );
       const unsubRecent = onSnapshot(recentOrdersQuery, (snap) => {
         recentShiftOrdersRef.current = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
@@ -1260,7 +1278,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const todayStr = getCafeBusinessDate(now);
+    const todayStr = getCafeBusinessDate(now, shiftConfig);
 
     const newUsageRecord: MaterialUsageRecord = {
       id: `use-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -1313,9 +1331,10 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const inCurrentShift = isOrderLog
         ? isOrderInCafeShift(
             { id: log.id, date: log.date, createdAt: log.usedAt, createdAtMs: log.createdAtMs },
-            currentBusinessDate
+            currentBusinessDate,
+            shiftConfig
           )
-        : isRecordInBusinessDate(log, currentBusinessDate);
+        : isRecordInBusinessDate(log, currentBusinessDate, shiftConfig);
 
       if (!inCurrentShift) return;
 
@@ -1328,9 +1347,9 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       usage[log.stockItemId] = current;
     });
 
-    // Add usage from completed orders in the current 6 PM - 6 AM shift
+    // Add usage from completed orders in the current configured shift
     orders.forEach((ord) => {
-      if (ord.status === 'completed' && isOrderInCafeShift(ord, currentBusinessDate)) {
+      if (ord.status === 'completed' && isOrderInCafeShift(ord, currentBusinessDate, shiftConfig)) {
         ord.items.forEach((item) => {
           const mi = menuItems.find((m) => m.id === item.menuItemId || m.name === item.name);
           if (mi?.ingredients) {
@@ -1349,7 +1368,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return usage;
-  }, [orders, menuItems, materialUsageLogs, currentBusinessDate]);
+  }, [orders, menuItems, materialUsageLogs, currentBusinessDate, shiftConfig]);
 
   // Sync today's stock usage to database
   const prevUsageRef = useRef<string>('');
@@ -1767,6 +1786,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         salaryHistory,
         notifications,
         currentBusinessDate,
+        shiftConfig,
         settings,
         updateSettings,
         login,
