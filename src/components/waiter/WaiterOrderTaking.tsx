@@ -208,6 +208,17 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     });
   };
 
+  const handleItemNoteChange = (itemId: string, noteValue: string) => {
+    setCart((prev) => {
+      const existing = prev[itemId];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [itemId]: { ...existing, notes: noteValue },
+      };
+    });
+  };
+
   const cartItemsList: OrderItem[] = Object.values(cart);
   const totalItemCount = cartItemsList.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cartItemsList.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -225,10 +236,19 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     if (cartItemsList.length === 0) return;
     const resolvedCustomer = customerName.trim() || `${table.name} Guest`;
 
+    const normalizedCartItems: OrderItem[] = cartItemsList.map((item) => {
+      const trimmedNote = item.notes?.trim();
+      if (trimmedNote) {
+        return { ...item, notes: trimmedNote };
+      }
+      const { notes: _unused, ...rest } = item;
+      return rest;
+    });
+
     // Always create a new order instead of appending
     const created = createOrder({
       tableId: table.id,
-      items: cartItemsList,
+      items: normalizedCartItems,
       customerName: resolvedCustomer,
       notes: notes.trim() ? notes.trim() : undefined,
       waiterId: currentUser?.id,
@@ -247,7 +267,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       tableName: table.name,
       customerName: resolvedCustomer,
       waiterName: currentUser?.name,
-      items: cartItemsList,
+      items: normalizedCartItems,
       notes: notes.trim() ? notes.trim() : undefined,
       paymentMethod,
       brand: selectedBrand,
@@ -628,32 +648,54 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                 Ordered Items ({totalItemCount})
               </div>
               {cartItemsList.map((item) => (
-                <div key={item.menuItemId} className="pt-2 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-stone-800 text-sm">{item.name}</span>
-                    <div className="text-xs text-stone-500">
-                      ₹{item.price} × {item.quantity}
+                <div key={item.menuItemId} className="pt-2.5 pb-0.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-stone-800 text-sm">{item.name}</span>
+                      <div className="text-xs text-stone-500">
+                        ₹{item.price} × {item.quantity}
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <span className="font-bold text-stone-900 text-sm">
+                        ₹{item.price * item.quantity}
+                      </span>
+                      <div className="flex items-center space-x-1 bg-stone-100 p-0.5 rounded-lg border border-stone-200">
+                        <button
+                          onClick={() => handleDecreaseItem(item.menuItemId)}
+                          className="w-6 h-6 rounded bg-white text-stone-700 flex items-center justify-center text-xs hover:bg-stone-50 transition-colors"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-5 text-center font-bold text-xs">{item.quantity}</span>
+                        <button
+                          onClick={() => handleAddItem(item.menuItemId, item.name, item.price)}
+                          className="w-6 h-6 rounded bg-amber-600 text-white flex items-center justify-center text-xs hover:bg-amber-700 transition-colors"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-3">
-                    <span className="font-bold text-stone-900 text-sm">
-                      ₹{item.price * item.quantity}
-                    </span>
-                    <div className="flex items-center space-x-1 bg-stone-100 p-0.5 rounded-lg border border-stone-200">
+                  <div className="relative flex items-center">
+                    <FileText className="w-3 h-3 text-stone-400 absolute left-2.5 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={item.notes || ''}
+                      onChange={(e) => handleItemNoteChange(item.menuItemId, e.target.value)}
+                      placeholder={`Note for ${item.name} (optional)...`}
+                      className="w-full pl-7 pr-7 py-1 bg-stone-50 border border-stone-200 rounded-lg text-[11px] text-stone-800 placeholder-stone-400 focus:outline-hidden focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors"
+                    />
+                    {item.notes && (
                       <button
-                        onClick={() => handleDecreaseItem(item.menuItemId)}
-                        className="w-6 h-6 rounded bg-white text-stone-700 flex items-center justify-center text-xs hover:bg-stone-50 transition-colors"
+                        type="button"
+                        onClick={() => handleItemNoteChange(item.menuItemId, '')}
+                        className="absolute right-2 text-stone-400 hover:text-stone-600 cursor-pointer"
+                        title="Clear item note"
                       >
-                        <Minus className="w-3 h-3" />
+                        <X className="w-3 h-3" />
                       </button>
-                      <span className="w-5 text-center font-bold text-xs">{item.quantity}</span>
-                      <button
-                        onClick={() => handleAddItem(item.menuItemId, item.name, item.price)}
-                        className="w-6 h-6 rounded bg-amber-600 text-white flex items-center justify-center text-xs hover:bg-amber-700 transition-colors"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                    </div>
+                    )}
                   </div>
                 </div>
               ))}

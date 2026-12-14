@@ -168,6 +168,11 @@ const OrderDetailModal: React.FC<{ order: Order; onClose: () => void }> = ({ ord
                                     )}
                                   </div>
                                   {item.category && <p className="text-[10px] text-stone-400 mt-0.5">{item.category}</p>}
+                                  {item.notes && (
+                                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-md px-1.5 py-0.5 mt-1 inline-block">
+                                      Note: {item.notes}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                               <div className="text-right">

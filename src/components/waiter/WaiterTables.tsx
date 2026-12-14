@@ -433,6 +433,11 @@ export const WaiterTables: React.FC<WaiterTablesProps> = ({ onSelectTable }) => 
                               <span className={`font-semibold text-sm ${item.served ? 'line-through text-stone-500' : 'text-stone-800'}`}>
                                 {item.name}
                               </span>
+                              {item.notes && (
+                                <span className="text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                  {item.notes}
+                                </span>
+                              )}
                               {!item.served && (
                                 <>
                                   {(item.servedCount || 0) > 0 && (
