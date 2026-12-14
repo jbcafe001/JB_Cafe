@@ -169,6 +169,42 @@ export function compareOrdersNewestFirst(
 }
 
 /**
+ * Computes the next 1-based sequential order number for the active configured cafe shift.
+ * Automatically resets to 1 when the shift advances to a new business date,
+ * and ignores legacy YYMMDD-prefixed order numbers (6+ digits).
+ */
+export function getNextShiftOrderNumber(
+  existingOrders: Array<{
+    id?: string;
+    orderNumber?: string;
+    date?: string;
+    shiftDate?: string;
+    createdAt?: string;
+    createdAtMs?: number;
+  }>,
+  now: Date = new Date(),
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG,
+  localMaxForShift: number = 0
+): { nextNumber: number; activeShiftDate: string } {
+  const activeShiftDate = getCafeBusinessDate(now, config);
+  const existingNs = existingOrders
+    .filter((o) => {
+      const cleanNum = (o.orderNumber || '').replace(/^#/, '').trim();
+      if (!/^\d{1,5}$/.test(cleanNum)) return false;
+      const orderShift = o.shiftDate || getOrderShiftBusinessDate(o, config);
+      return orderShift === activeShiftDate;
+    })
+    .map((o) => parseInt((o.orderNumber || '').replace(/^#/, '').trim(), 10))
+    .filter((n) => !isNaN(n) && n > 0);
+
+  const firestoreMax = existingNs.length > 0 ? Math.max(...existingNs) : 0;
+  return {
+    nextNumber: Math.max(firestoreMax, localMaxForShift) + 1,
+    activeShiftDate,
+  };
+}
+
+/**
  * Returns [startMs, endMs] for a business date's configured shift.
  */
 export function getCafeShiftBounds(

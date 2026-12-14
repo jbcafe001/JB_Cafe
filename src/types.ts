@@ -108,7 +108,8 @@ export interface Order {
   status: OrderStatus;
   notes?: string;
   isParcel?: boolean;
-  date: string;          // ISO date YYYY-MM-DD
+  date: string;          // ISO date YYYY-MM-DD (system calendar date)
+  shiftDate?: string;    // Cafe shift business date YYYY-MM-DD (e.g. 6 PM - 6 AM shift)
   createdAt: string;     // ISO or readable
   createdAtMs?: number;  // Exact creation epoch timestamp (ms)
   preparingAt?: string;

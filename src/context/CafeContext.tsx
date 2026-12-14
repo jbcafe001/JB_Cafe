@@ -32,7 +32,8 @@ import {
   formatLocalDateStr,
   getCafeBusinessDate,
   getCafeYesterdayDate,
-  getSystemOrderPrefix,
+  getNextShiftOrderNumber,
+  getOrderShiftBusinessDate,
   isOrderInCafeShift,
   isRecordInBusinessDate,
 } from '../utils/dateUtils';
@@ -637,37 +638,32 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const table = tables.find((t) => t.id === tableId);
     const tableNumStr = table ? table.name : 'Table';
 
-    // Order date and YYMMDD prefix follow the system's current calendar date
+    // Order date follows system calendar date; order number resets to 1 per configured shift
     const now = new Date();
     const systemDate = formatLocalDateStr(now);
-    const prefix = getSystemOrderPrefix(now);
 
     let nextN = -1;
+    let activeShiftDate = getCafeBusinessDate(now, shiftConfig);
 
     const processGroup = (groupItems: OrderItem[], groupNotes: string | null) => {
       if (groupItems.length === 0) return;
 
       if (nextN === -1) {
         const allKnownOrders = [...orders, ...recentShiftOrdersRef.current];
-        const existingNs = allKnownOrders
-          .map((o) => {
-            const cleanNum = (o.orderNumber || '').replace('#', '');
-            if (!cleanNum.startsWith(prefix)) return NaN;
-            const numStr = cleanNum.slice(prefix.length);
-            return parseInt(numStr, 10);
-          })
-          .filter((n) => !isNaN(n));
-
-        const firestoreMax = existingNs.length > 0 ? Math.max(...existingNs) : 0;
-        const localMax = localMaxSeqByPrefixRef.current[prefix] || 0;
-        nextN = Math.max(firestoreMax, localMax) + 1;
+        const localMax = localMaxSeqByPrefixRef.current[activeShiftDate] || 0;
+        const nextInfo = getNextShiftOrderNumber(allKnownOrders, now, shiftConfig, localMax);
+        nextN = nextInfo.nextNumber;
+        activeShiftDate = nextInfo.activeShiftDate;
       } else {
         nextN++;
       }
 
-      localMaxSeqByPrefixRef.current[prefix] = Math.max(localMaxSeqByPrefixRef.current[prefix] || 0, nextN);
+      localMaxSeqByPrefixRef.current[activeShiftDate] = Math.max(
+        localMaxSeqByPrefixRef.current[activeShiftDate] || 0,
+        nextN
+      );
 
-      const orderNumber = `${prefix}${nextN}`;
+      const orderNumber = String(nextN);
       const subtotal = groupItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
       const tax = 0; // standard clean subtotal
       const total = subtotal + tax;
@@ -693,6 +689,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isParcel: isParcel ? true : undefined,
         paymentMethod,
         date: systemDate,
+        shiftDate: activeShiftDate,
         createdAt: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         createdAtMs: now.getTime(),
       };
@@ -1145,6 +1142,8 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const ord = orders.find((o) => o.id === orderId);
     if (!ord) return;
 
+    const ordShift = ord.shiftDate || getOrderShiftBusinessDate(ord, shiftConfig);
+    delete localMaxSeqByPrefixRef.current[ordShift];
     await deleteDoc(doc(db, 'orders', orderId)).catch(console.error);
 
     if (ord.tableId) {
