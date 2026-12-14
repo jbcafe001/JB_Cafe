@@ -7,7 +7,7 @@ import {
   ShoppingBag, Banknote, Smartphone,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
-import { getOrderShiftBusinessDate } from '../../utils/dateUtils';
+import { compareOrdersNewestFirst, formatLocalDateStr } from '../../utils/dateUtils';
 import { getOrderItemImage } from '../../utils/menuImages';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -304,7 +304,7 @@ export const AdminOrders: React.FC = () => {
 
     let matchesDate = true;
     if (fromDate || toDate) {
-      const orderDate = getOrderShiftBusinessDate(o);
+      const orderDate = o.date || formatLocalDateStr(new Date());
       if (fromDate && orderDate < fromDate) matchesDate = false;
       if (toDate && orderDate > toDate) matchesDate = false;
     }
@@ -317,12 +317,7 @@ export const AdminOrders: React.FC = () => {
     }
 
     return matchesSearch && matchesStatus && matchesDate && matchesBrand;
-  }).sort((a, b) => {
-    // Extract numerical part from orderNumber (e.g. #1044 -> 1044) to sort descending
-    const numA = parseInt(a.orderNumber.replace(/[^0-9]/g, ''), 10) || 0;
-    const numB = parseInt(b.orderNumber.replace(/[^0-9]/g, ''), 10) || 0;
-    return numB - numA;
-  });
+  }).sort(compareOrdersNewestFirst);
 
   return (
     <>

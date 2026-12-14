@@ -27,9 +27,10 @@ import { INITIAL_USERS } from '../data/initialData';
 import { db, registerNewUser } from '../firebase';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, query, where } from 'firebase/firestore';
 import {
+  formatLocalDateStr,
   getCafeBusinessDate,
-  getCafeOrderPrefix,
   getCafeYesterdayDate,
+  getSystemOrderPrefix,
   isOrderInCafeShift,
   isRecordInBusinessDate,
 } from '../utils/dateUtils';
@@ -522,7 +523,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
           items: order.items,
           notes: order.notes,
           paymentMethod: order.paymentMethod,
-          date: order.date,
+          date: order.date || formatLocalDateStr(new Date()),
           time: order.createdAt,
         };
 
@@ -616,10 +617,10 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const table = tables.find((t) => t.id === tableId);
     const tableNumStr = table ? table.name : 'Table';
 
-    // Base for order number in YYMMDD format and business date based on 6 PM - 6 AM shift
+    // Order date and YYMMDD prefix follow the system's current calendar date
     const now = new Date();
-    const businessDate = getCafeBusinessDate(now);
-    const prefix = getCafeOrderPrefix(now);
+    const systemDate = formatLocalDateStr(now);
+    const prefix = getSystemOrderPrefix(now);
 
     let nextN = -1;
 
@@ -670,7 +671,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         status: 'new',
         notes: groupNotes,
         paymentMethod,
-        date: businessDate,
+        date: systemDate,
         createdAt: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         createdAtMs: now.getTime(),
       };

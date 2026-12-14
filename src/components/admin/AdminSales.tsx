@@ -15,6 +15,7 @@ import {
   shiftDateByDays,
   isOrderInCafeShift,
   getOrderShiftBusinessDate,
+  compareOrdersNewestFirst,
 } from '../../utils/dateUtils';
 
 type DateFilter = 'All Time' | 'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'Custom Date';
@@ -66,11 +67,7 @@ export const AdminSales: React.FC = () => {
 
     return finalOrders;
   }, [orders, selectedFilter, customDate, todayStr, yesterdayStr, brandFilter, menuItems])
-  .sort((a, b) => {
-    const numA = parseInt(a.orderNumber.replace(/[^0-9]/g, ''), 10) || 0;
-    const numB = parseInt(b.orderNumber.replace(/[^0-9]/g, ''), 10) || 0;
-    return numB - numA;
-  });
+  .sort(compareOrdersNewestFirst);
 
   // Aggregations
   const totalSales = filteredOrders.reduce((sum, o) => sum + o.total, 0);

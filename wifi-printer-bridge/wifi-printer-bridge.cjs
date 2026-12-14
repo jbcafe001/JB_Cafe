@@ -76,6 +76,22 @@ function padLine(left, right, width = LINE_WIDTH) {
   return leftStr + ' '.repeat(spaceCount) + rightStr + '\n';
 }
 
+function formatKotDate(dateInput) {
+  if (!dateInput) {
+    return new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  const isoMatch = String(dateInput).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const [, year, month, day] = isoMatch;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mIdx = parseInt(month, 10) - 1;
+    if (mIdx >= 0 && mIdx < 12) {
+      return `${day} ${months[mIdx]} ${year}`;
+    }
+  }
+  return String(dateInput);
+}
+
 /**
  * Builds raw ESC/POS binary data for TVS RP 3230 thermal printer
  */
@@ -83,7 +99,7 @@ function buildKotEscPos(data) {
   const brandName = (data.brand === 'KUNAFA' ? 'KUNAFA DESSERTS' : 'JB PAVILION & CAFE').toUpperCase();
   const tableName = (data.tableName || 'Takeaway').toUpperCase();
   const customerName = (data.customerName || 'Guest').trim();
-  const dateStr = data.date || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const dateStr = formatKotDate(data.date);
   const timeStr = data.time || new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const notes = (data.notes || '').trim();
 

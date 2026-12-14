@@ -15,6 +15,7 @@ import {
   isOrderInCafeShift,
   isRecordInBusinessDate,
   getOrderHour,
+  compareOrdersNewestFirst,
 } from '../../utils/dateUtils';
 
 interface AdminDashboardProps {
@@ -146,9 +147,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   });
   const maxSaleHour = Math.max(...hourlySales, 1);
 
+  const sortedOrders = React.useMemo(
+    () => [...orders].sort(compareOrdersNewestFirst),
+    [orders]
+  );
+
   const itemsPerPage = 5;
-  const totalPages = Math.ceil(orders.length / itemsPerPage);
-  const paginatedOrders = orders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const totalPages = Math.ceil(sortedOrders.length / itemsPerPage);
+  const paginatedOrders = sortedOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <div className="space-y-6 animate-page-enter">

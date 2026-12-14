@@ -48,6 +48,63 @@ export function getCafeOrderPrefix(d: Date = new Date()): string {
 }
 
 /**
+ * Returns YYMMDD prefix for order numbers based on the system's current calendar date.
+ */
+export function getSystemOrderPrefix(d: Date = new Date()): string {
+  const dateStr = formatLocalDateStr(d);
+  const [year, month, day] = dateStr.split('-');
+  return `${year.slice(-2)}${month}${day}`;
+}
+
+/**
+ * Parses YYMMDD + sequence order numbers (e.g. "261214107" -> { prefix: 261214, seq: 107 }).
+ */
+export function parseOrderNumberParts(orderNumber?: string): { prefix: number; seq: number } | null {
+  if (!orderNumber) return null;
+  const clean = orderNumber.replace(/[^0-9]/g, '');
+  if (clean.length >= 7) {
+    return {
+      prefix: parseInt(clean.slice(0, 6), 10) || 0,
+      seq: parseInt(clean.slice(6), 10) || 0,
+    };
+  }
+  return null;
+}
+
+/**
+ * Sorts orders newest-first by exact creation timestamp, falling back to (YYMMDD prefix, sequence number).
+ * Prevents 9-digit order numbers (seq >= 100) from sorting ahead of newer 8-digit order numbers (seq 10-99).
+ */
+export function compareOrdersNewestFirst(
+  a: { id?: string; orderNumber?: string; date?: string; createdAt?: string; createdAtMs?: number },
+  b: { id?: string; orderNumber?: string; date?: string; createdAt?: string; createdAtMs?: number }
+): number {
+  const tsA = a.createdAtMs ?? extractRecordTimestampMs(a.id, a.createdAt);
+  const tsB = b.createdAtMs ?? extractRecordTimestampMs(b.id, b.createdAt);
+  if (tsA !== null && tsB !== null && tsA !== tsB) {
+    return tsB - tsA;
+  }
+
+  const partsA = parseOrderNumberParts(a.orderNumber);
+  const partsB = parseOrderNumberParts(b.orderNumber);
+  if (partsA && partsB) {
+    if (partsB.prefix !== partsA.prefix) {
+      return partsB.prefix - partsA.prefix;
+    }
+    if (partsB.seq !== partsA.seq) {
+      return partsB.seq - partsA.seq;
+    }
+  }
+
+  if (a.date && b.date && a.date !== b.date) {
+    return b.date.localeCompare(a.date);
+  }
+  const numA = parseInt((a.orderNumber || '').replace(/[^0-9]/g, ''), 10) || 0;
+  const numB = parseInt((b.orderNumber || '').replace(/[^0-9]/g, ''), 10) || 0;
+  return numB - numA;
+}
+
+/**
  * Returns [startMs, endMs] for a business date's 6:00 PM to next-day 6:00 AM shift.
  */
 export function getCafeShiftBounds(businessDateStr: string): { startMs: number; endMs: number } {

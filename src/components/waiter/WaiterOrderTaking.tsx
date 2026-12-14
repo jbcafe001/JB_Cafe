@@ -22,6 +22,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
+import { formatLocalDateStr } from '../../utils/dateUtils';
 import { getMenuItemImage } from '../../utils/menuImages';
 import { downloadKotPdf, printKotTicket, KotData } from '../../utils/kotGenerator';
 import { sendKotToWifiPrinter, isMobileOrTabletDevice } from '../../utils/wifiPrint';
@@ -271,7 +272,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       notes: notes.trim() ? notes.trim() : undefined,
       paymentMethod,
       brand: selectedBrand,
-      date: firstOrder?.date,
+      date: firstOrder?.date || formatLocalDateStr(new Date()),
       time: firstOrder?.createdAt,
     };
 

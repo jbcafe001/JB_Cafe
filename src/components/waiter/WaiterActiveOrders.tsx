@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
 import { WaiterHeader } from './WaiterHeader';
+import { formatLocalDateStr } from '../../utils/dateUtils';
 import { downloadKotPdf, printKotTicket, KotData } from '../../utils/kotGenerator';
 import { sendKotToWifiPrinter } from '../../utils/wifiPrint';
 
@@ -145,7 +146,7 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                               items: order.items,
                               notes: order.notes || undefined,
                               paymentMethod: order.paymentMethod,
-                              date: order.date,
+                              date: order.date || formatLocalDateStr(new Date()),
                               time: order.createdAt,
                             };
                             sendKotToWifiPrinter(
