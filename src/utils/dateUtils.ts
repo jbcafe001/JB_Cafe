@@ -179,6 +179,7 @@ export function getNextShiftOrderNumber(
     orderNumber?: string;
     date?: string;
     shiftDate?: string;
+    status?: string;
     createdAt?: string;
     createdAtMs?: number;
   }>,
@@ -189,6 +190,7 @@ export function getNextShiftOrderNumber(
   const activeShiftDate = getCafeBusinessDate(now, config);
   const existingNs = existingOrders
     .filter((o) => {
+      if (o.status === 'cancelled') return false;
       const cleanNum = (o.orderNumber || '').replace(/^#/, '').trim();
       if (!/^\d{1,5}$/.test(cleanNum)) return false;
       const orderShift = o.shiftDate || getOrderShiftBusinessDate(o, config);

@@ -1108,6 +1108,12 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const ord = orders.find((o) => o.id === orderId);
     if (!ord) return;
 
+    const ordShift = ord.shiftDate || getOrderShiftBusinessDate(ord, shiftConfig);
+    delete localMaxSeqByPrefixRef.current[ordShift];
+    recentShiftOrdersRef.current = recentShiftOrdersRef.current.map((o) =>
+      o.id === orderId ? { ...o, status: 'cancelled' } : o
+    );
+
     updateDoc(doc(db, 'orders', orderId), { status: 'cancelled' }).catch(console.error);
 
     if (ord.tableId) {

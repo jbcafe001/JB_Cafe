@@ -428,6 +428,7 @@ export const AdminOrders: React.FC = () => {
               { id: 'all', label: `All Orders (${orders.length})`, active: 'bg-amber-100 text-amber-900 border-amber-300' },
               { id: 'new', label: 'Active', active: 'bg-sky-100 text-sky-900 border-sky-300' },
               { id: 'completed', label: 'Completed', active: 'bg-stone-200 text-stone-900 border-stone-300' },
+              { id: 'cancelled', label: `Cancelled (${orders.filter((o) => o.status === 'cancelled').length})`, active: 'bg-rose-100 text-rose-900 border-rose-300' },
             ] as const
           ).map((st) => (
             <button

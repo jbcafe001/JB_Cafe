@@ -20,6 +20,7 @@ import {
   Printer,
   Minus,
   Plus,
+  XCircle,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
 import { WaiterHeader } from './WaiterHeader';
@@ -39,7 +40,7 @@ interface ItemRemovalTarget {
 }
 
 export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
-  const { orders, menuItems, completeOrder, toggleItemServed, removeItemFromOrder, deleteOrder, settings } = useCafe();
+  const { orders, menuItems, completeOrder, toggleItemServed, removeItemFromOrder, cancelOrder, settings } = useCafe();
 
   const [selectedOrderForPayment, setSelectedOrderForPayment] = useState<Order | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
@@ -48,13 +49,13 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
   const [completionSuccess, setCompletionSuccess] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  // Item quantity removal & Order deletion state
+  // Item quantity removal & Order cancellation state
   const [itemRemovalTarget, setItemRemovalTarget] = useState<ItemRemovalTarget | null>(null);
-  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [orderToCancel, setOrderToCancel] = useState<Order | null>(null);
 
   useModalClose(() => setIsCompletedModalOpen(false), isCompletedModalOpen);
   useModalClose(() => setItemRemovalTarget(null), !!itemRemovalTarget);
-  useModalClose(() => setOrderToDelete(null), !!orderToDelete);
+  useModalClose(() => setOrderToCancel(null), !!orderToCancel);
 
   // Active orders (pending to be served - not completed, cancelled, or served)
   const activeOrders = orders.filter(
@@ -185,7 +186,7 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                       </span>
                     </div>
 
-                    {/* Status Badge & Delete Entire Order */}
+                    {/* Status Badge & Cancel Order */}
                     <div className="flex items-center space-x-1.5">
                       <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
                         <Clock className="w-3 h-3 text-amber-600" />
@@ -196,12 +197,12 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOrderToDelete(order);
+                          setOrderToCancel(order);
                         }}
                         className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                        title="Delete Entire Order"
+                        title="Cancel Order"
                       >
-                        <Trash2 className="w-4 h-4 text-stone-400 hover:text-red-500" />
+                        <XCircle className="w-4 h-4 text-stone-400 hover:text-red-500" />
                       </button>
                     </div>
                   </div>
@@ -297,11 +298,11 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
                     <div className="flex items-center space-x-2">
                       <button
                         type="button"
-                        onClick={() => setOrderToDelete(order)}
+                        onClick={() => setOrderToCancel(order)}
                         className="text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete Order</span>
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Cancel Order</span>
                       </button>
 
                       <button
@@ -722,36 +723,36 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
         </div>
       )}
 
-      {/* Delete Entire Order Confirmation Modal */}
-      {orderToDelete && (
+      {/* Cancel Order Confirmation Modal */}
+      {orderToCancel && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
-          onClick={() => setOrderToDelete(null)}
+          onClick={() => setOrderToCancel(null)}
         >
           <div
             className="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl flex flex-col items-center text-center space-y-4 animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shadow-inner">
-              <Trash2 className="w-7 h-7" />
+              <XCircle className="w-7 h-7" />
             </div>
 
             <div>
               <h3 className="text-lg font-black text-stone-900">
-                Delete Entire Order?
+                Cancel Order?
               </h3>
               <p className="text-xs text-stone-500 mt-1">
-                {orderToDelete.tableNumber} • Order #{orderToDelete.orderNumber}
+                {orderToCancel.tableNumber} • Order #{orderToCancel.orderNumber}
               </p>
               <div className="text-xs text-stone-600 mt-3 p-3 bg-red-50/60 rounded-xl border border-red-200/80 text-left space-y-1">
                 <p>
-                  <strong>Customer:</strong> {orderToDelete.customerName || 'Guest'}
+                  <strong>Customer:</strong> {orderToCancel.customerName || 'Guest'}
                 </p>
                 <p>
-                  <strong>Total Items:</strong> {orderToDelete.items.reduce((s, i) => s + i.quantity, 0)} items (₹{orderToDelete.total})
+                  <strong>Total Items:</strong> {orderToCancel.items.reduce((s, i) => s + i.quantity, 0)} items (₹{orderToCancel.total})
                 </p>
                 <p className="text-red-700 font-semibold pt-1">
-                  ⚠️ This will permanently delete the entire order and free up {orderToDelete.tableNumber}.
+                  ⚠️ This will mark the order as cancelled, show it in Admin logs without counting its ID, and free up {orderToCancel.tableNumber}.
                 </p>
               </div>
             </div>
@@ -759,7 +760,7 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
             <div className="flex items-center space-x-2 w-full pt-1">
               <button
                 type="button"
-                onClick={() => setOrderToDelete(null)}
+                onClick={() => setOrderToCancel(null)}
                 className="flex-1 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 Keep Order
@@ -767,12 +768,12 @@ export const WaiterActiveOrders: React.FC<WaiterActiveOrdersProps> = () => {
               <button
                 type="button"
                 onClick={() => {
-                  deleteOrder(orderToDelete.id);
-                  setOrderToDelete(null);
+                  cancelOrder(orderToCancel.id);
+                  setOrderToCancel(null);
                 }}
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-xs shadow-md shadow-red-600/30 transition-all active:scale-95 cursor-pointer"
               >
-                Yes, Delete Order
+                Yes, Cancel Order
               </button>
             </div>
           </div>

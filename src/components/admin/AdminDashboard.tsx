@@ -325,6 +325,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               Done
                             </span>
                           )}
+                          {ord.status === 'cancelled' && (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 uppercase">
+                              Cancelled
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
