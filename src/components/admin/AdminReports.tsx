@@ -17,6 +17,7 @@ import {
   filterCompletedOrdersByTimeframe,
   ReportTimeframe,
   getShiftEndDate,
+  getShiftRangeBounds,
   formatTime12h,
 } from '../../utils/dateUtils';
 
@@ -38,6 +39,9 @@ export const AdminReports: React.FC = () => {
   const effectiveDailyDate = selectedDailyDate || currentBusinessDate;
   const rangeStart = fromDate && toDate ? (fromDate <= toDate ? fromDate : toDate) : fromDate || toDate || currentBusinessDate;
   const rangeEnd = fromDate && toDate ? (fromDate <= toDate ? toDate : fromDate) : toDate || fromDate || currentBusinessDate;
+  const customRangeBounds = getShiftRangeBounds(rangeStart, rangeEnd, shiftConfig);
+  const customEffectiveEndDate = customRangeBounds.effectiveEndDate || getShiftEndDate(rangeEnd, shiftConfig);
+  const customShiftEndBusinessDate = customRangeBounds.shiftEndBusinessDate || rangeEnd;
 
   const weekStartDate = shiftDateByDays(currentBusinessDate, -6);
   const currentMonthPrefix = currentBusinessDate.slice(0, 7);
@@ -65,9 +69,9 @@ export const AdminReports: React.FC = () => {
       if (timeframe === 'Monthly') {
         return effDate.startsWith(currentMonthPrefix);
       }
-      return effDate >= rangeStart && effDate <= rangeEnd;
+      return effDate >= rangeStart && effDate <= customShiftEndBusinessDate;
     });
-  }, [expenses, timeframe, effectiveDailyDate, weekStartDate, currentBusinessDate, currentMonthPrefix, rangeStart, rangeEnd, shiftConfig]);
+  }, [expenses, timeframe, effectiveDailyDate, weekStartDate, currentBusinessDate, currentMonthPrefix, rangeStart, customShiftEndBusinessDate, shiftConfig]);
 
   const periodStockUsage = useMemo(() => {
     if (timeframe === 'Daily' && effectiveDailyDate === currentBusinessDate) {
@@ -94,7 +98,7 @@ export const AdminReports: React.FC = () => {
         } else if (timeframe === 'Monthly') {
           inRange = effDate.startsWith(currentMonthPrefix);
         } else {
-          inRange = effDate >= rangeStart && effDate <= rangeEnd;
+          inRange = effDate >= rangeStart && effDate <= customShiftEndBusinessDate;
         }
       }
       if (!inRange) return;
@@ -137,7 +141,7 @@ export const AdminReports: React.FC = () => {
     currentBusinessDate,
     currentMonthPrefix,
     rangeStart,
-    rangeEnd,
+    customShiftEndBusinessDate,
     shiftConfig,
   ]);
 
@@ -244,7 +248,7 @@ export const AdminReports: React.FC = () => {
                 />
               </div>
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {formatShortDate(rangeStart)} {formatTime12h(shiftConfig.startTime)} → {formatShortDate(getShiftEndDate(rangeEnd, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
+                {formatShortDate(rangeStart)} {formatTime12h(shiftConfig.startTime)} → {formatShortDate(customEffectiveEndDate)} {formatTime12h(shiftConfig.endTime)}
               </span>
               {(fromDate !== currentBusinessDate || toDate !== currentBusinessDate) && (
                 <button

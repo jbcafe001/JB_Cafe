@@ -7,7 +7,13 @@ import {
   ShoppingBag, Banknote, Smartphone,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
-import { compareOrdersNewestFirst, formatLocalDateStr } from '../../utils/dateUtils';
+import {
+  compareOrdersNewestFirst,
+  isOrderInShiftDateRange,
+  getShiftRangeBounds,
+  formatShortDate,
+  formatTime12h,
+} from '../../utils/dateUtils';
 import { getOrderItemImage } from '../../utils/menuImages';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -281,7 +287,7 @@ const OrderDetailModal: React.FC<{ order: Order; onClose: () => void }> = ({ ord
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 export const AdminOrders: React.FC = () => {
-  const { filteredOrders: orders, menuItems, currentRole } = useCafe();
+  const { filteredOrders: orders, menuItems, currentRole, shiftConfig } = useCafe();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [brandFilter, setBrandFilter] = useState<'All' | 'JB Cafe' | 'KUNAFA'>(
@@ -311,9 +317,7 @@ export const AdminOrders: React.FC = () => {
 
     let matchesDate = true;
     if (fromDate || toDate) {
-      const orderDate = o.date || formatLocalDateStr(new Date());
-      if (fromDate && orderDate < fromDate) matchesDate = false;
-      if (toDate && orderDate > toDate) matchesDate = false;
+      matchesDate = isOrderInShiftDateRange(o, fromDate, toDate, shiftConfig);
     }
 
     let matchesBrand = true;
@@ -334,6 +338,20 @@ export const AdminOrders: React.FC = () => {
           <div>
             <h2 className="text-xl font-extrabold text-stone-900 tracking-tight">ORDER AUDIT LOG</h2>
             <p className="text-xs text-stone-500">Live order queue, kitchen tickets, and billing histories</p>
+            {(fromDate || toDate) && (() => {
+              const { effectiveEndDate } = getShiftRangeBounds(fromDate, toDate, shiftConfig);
+              const startLabel = fromDate
+                ? `${formatShortDate(fromDate)} ${formatTime12h(shiftConfig.startTime)}`
+                : 'Start';
+              const endLabel = effectiveEndDate
+                ? `${formatShortDate(effectiveEndDate)} ${formatTime12h(shiftConfig.endTime)}`
+                : 'Now';
+              return (
+                <span className="inline-block mt-1.5 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-lg">
+                  Shift Window: {startLabel} → {endLabel}
+                </span>
+              );
+            })()}
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">

@@ -222,6 +222,83 @@ export function getCafeShiftBounds(
 }
 
 /**
+ * Computes [startMs, endMs] and effective shift end date for a user-selected From -> To date range.
+ * For overnight shifts:
+ * - Single date (14/12 to 14/12) covers 14/12 shiftStart -> 15/12 shiftEnd.
+ * - Cross-day range (14/12 to 15/12) covers 14/12 shiftStart -> 15/12 shiftEnd.
+ */
+export function getShiftRangeBounds(
+  fromDate?: string,
+  toDate?: string,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): {
+  startMs: number | null;
+  endMs: number | null;
+  effectiveEndDate: string | null;
+  shiftEndBusinessDate: string | null;
+} {
+  const cleanFrom = fromDate?.trim() || '';
+  const cleanTo = toDate?.trim() || '';
+  if (!cleanFrom && !cleanTo) {
+    return { startMs: null, endMs: null, effectiveEndDate: null, shiftEndBusinessDate: null };
+  }
+
+  let rStart = cleanFrom;
+  let rEnd = cleanTo;
+  if (rStart && rEnd && rStart > rEnd) {
+    [rStart, rEnd] = [rEnd, rStart];
+  }
+
+  const start = parseHHMM(config.startTime, DEFAULT_SHIFT_CONFIG.startTime);
+  const end = parseHHMM(config.endTime, DEFAULT_SHIFT_CONFIG.endTime);
+  const overnight = start.totalMinutes >= end.totalMinutes;
+
+  let startMs: number | null = null;
+  if (rStart) {
+    const [y, m, d] = rStart.split('-').map(Number);
+    startMs = new Date(y, m - 1, d, start.hour, start.minute, 0, 0).getTime();
+  }
+
+  let endMs: number | null = null;
+  let effectiveEndDate: string | null = null;
+  let shiftEndBusinessDate: string | null = null;
+  if (rEnd) {
+    const endDayOffset = overnight && rStart === rEnd ? 1 : 0;
+    effectiveEndDate = endDayOffset === 1 ? shiftDateByDays(rEnd, 1) : rEnd;
+    shiftEndBusinessDate = overnight ? shiftDateByDays(effectiveEndDate, -1) : effectiveEndDate;
+    const [y, m, d] = effectiveEndDate.split('-').map(Number);
+    endMs = new Date(y, m - 1, d, end.hour, end.minute, 59, 999).getTime();
+  }
+
+  return { startMs, endMs, effectiveEndDate, shiftEndBusinessDate };
+}
+
+export function isOrderInShiftDateRange(
+  order: { id?: string; date?: string; shiftDate?: string; createdAt?: string; createdAtMs?: number },
+  fromDate?: string,
+  toDate?: string,
+  config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG
+): boolean {
+  const { startMs, endMs, shiftEndBusinessDate } = getShiftRangeBounds(fromDate, toDate, config);
+  if (startMs === null && endMs === null) return true;
+
+  const ts = order.createdAtMs ?? extractRecordTimestampMs(order.id, order.createdAt);
+  if (ts !== null) {
+    if (startMs !== null && ts < startMs) return false;
+    if (endMs !== null && ts > endMs) return false;
+    return true;
+  }
+
+  const cleanFrom = fromDate?.trim() || '';
+  const cleanTo = toDate?.trim() || '';
+  const rStart = cleanFrom && cleanTo && cleanFrom > cleanTo ? cleanTo : cleanFrom;
+  const orderShift = order.shiftDate || getOrderShiftBusinessDate(order, config);
+  if (rStart && orderShift < rStart) return false;
+  if (shiftEndBusinessDate && orderShift > shiftEndBusinessDate) return false;
+  return true;
+}
+
+/**
  * Generates ordered hour numbers (0-23) covered by the configured shift for Sales Velocity chart.
  */
 export function getShiftChartHours(config: CafeShiftConfig = DEFAULT_SHIFT_CONFIG): number[] {
@@ -465,9 +542,6 @@ export function filterCompletedOrdersByTimeframe<T extends {
     if (timeframe === 'Monthly') {
       return shiftDate.startsWith(currentMonthPrefix);
     }
-    if (rStart === rEnd) {
-      return isOrderInCafeShift(o, rStart, shiftConfig);
-    }
-    return shiftDate >= rStart && shiftDate <= rEnd;
+    return isOrderInShiftDateRange(o, rStart, rEnd, shiftConfig);
   });
 }

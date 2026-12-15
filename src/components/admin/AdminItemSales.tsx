@@ -16,6 +16,7 @@ import {
   filterCompletedOrdersByTimeframe,
   ReportTimeframe,
   getShiftEndDate,
+  getShiftRangeBounds,
   formatTime12h,
 } from '../../utils/dateUtils';
 import { getMenuItemImage, getOrderItemImage } from '../../utils/menuImages';
@@ -68,6 +69,9 @@ export const AdminItemSales: React.FC = () => {
         ? toDate
         : fromDate
       : toDate || fromDate || currentBusinessDate;
+  const customEffectiveEndDate =
+    getShiftRangeBounds(rangeStart, rangeEnd, shiftConfig).effectiveEndDate ||
+    getShiftEndDate(rangeEnd, shiftConfig);
 
   const completedOrders = useMemo(() => {
     return filterCompletedOrdersByTimeframe(orders, {
@@ -271,7 +275,7 @@ export const AdminItemSales: React.FC = () => {
               </div>
               <span className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
                 {formatShortDate(rangeStart)} {formatTime12h(shiftConfig.startTime)} →{' '}
-                {formatShortDate(getShiftEndDate(rangeEnd, shiftConfig))} {formatTime12h(shiftConfig.endTime)}
+                {formatShortDate(customEffectiveEndDate)} {formatTime12h(shiftConfig.endTime)}
               </span>
               {(fromDate !== currentBusinessDate || toDate !== currentBusinessDate) && (
                 <button
