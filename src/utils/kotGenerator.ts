@@ -86,12 +86,12 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
   data.items.forEach((item) => {
     measureDoc.setFont('helvetica', 'bold');
     measureDoc.setFontSize(11.5);
-    const nameLines = measureDoc.splitTextToSize(item.name, 56);
+    const nameLines = measureDoc.splitTextToSize(`${item.name}  x ${item.quantity}`, 72);
     calcY += nameLines.length * 4.8;
     if (item.notes) {
       measureDoc.setFont('helvetica', 'bolditalic');
       measureDoc.setFontSize(9.5);
-      const noteLines = measureDoc.splitTextToSize(`* ${item.notes}`, 56);
+      const noteLines = measureDoc.splitTextToSize(`* ${item.notes}`, 70);
       calcY += noteLines.length * 4;
     }
     calcY += 1.5;
@@ -201,8 +201,7 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(0, 0, 0);
-  doc.text('ITEM', leftX, y);
-  doc.text('QTY', rightX, y, { align: 'right' });
+  doc.text('ITEM (QTY)', leftX, y);
   y += 3;
 
   drawSolidDivider(y, 0.4);
@@ -217,13 +216,8 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
     doc.setFontSize(11.5);
     doc.setTextColor(0, 0, 0);
 
-    const nameLines = doc.splitTextToSize(item.name, 56);
+    const nameLines = doc.splitTextToSize(`${item.name}  x ${item.quantity}`, 72);
     doc.text(nameLines, leftX, y);
-
-    // Qty on the right aligned with first line of item name
-    doc.setFontSize(13);
-    doc.setFont('helvetica', 'bold');
-    doc.text(String(item.quantity), rightX, y, { align: 'right' });
 
     y += nameLines.length * 4.8;
 
@@ -231,7 +225,7 @@ export function buildKotPdfDoc(data: KotData): jsPDF {
       doc.setFont('helvetica', 'bolditalic');
       doc.setFontSize(9.5);
       doc.setTextColor(0, 0, 0);
-      const noteLines = doc.splitTextToSize(`* ${item.notes}`, 56);
+      const noteLines = doc.splitTextToSize(`* ${item.notes}`, 70);
       doc.text(noteLines, leftX + 2, y);
       y += noteLines.length * 4;
     }
@@ -335,10 +329,9 @@ export function generateKotPrintHtml(data: KotData): string {
       return `
         <tr>
           <td class="item-name">
-            <div>${escapeHtml(item.name)}</div>
+            <div>${escapeHtml(item.name)} <span class="item-qty-inline">x ${item.quantity}</span></div>
             ${notesHtml}
           </td>
-          <td class="item-qty">${item.quantity}</td>
         </tr>
       `;
     })
@@ -496,7 +489,13 @@ export function generateKotPrintHtml(data: KotData): string {
       color: #000;
       line-height: 1.25;
       word-break: break-word;
-      padding-right: 6px;
+    }
+    .item-qty-inline {
+      font-size: 17px;
+      font-weight: 900;
+      color: #000;
+      white-space: nowrap;
+      margin-left: 4px;
     }
     .item-notes {
       font-size: 12.5px;
@@ -504,14 +503,6 @@ export function generateKotPrintHtml(data: KotData): string {
       font-style: italic;
       color: #000;
       margin-top: 2px;
-    }
-    .item-qty {
-      font-size: 19px;
-      font-weight: 900;
-      color: #000;
-      text-align: right;
-      white-space: nowrap;
-      width: 40px;
     }
     .summary-row {
       display: flex;
@@ -578,8 +569,7 @@ export function generateKotPrintHtml(data: KotData): string {
   <table class="items-table">
     <thead>
       <tr>
-        <th style="text-align: left;">ITEM</th>
-        <th style="text-align: right;">QTY</th>
+        <th style="text-align: left;">ITEM (QTY)</th>
       </tr>
     </thead>
     <tbody>

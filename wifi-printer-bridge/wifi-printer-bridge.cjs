@@ -155,7 +155,7 @@ function buildKotEscPos(data) {
 
   // 7. Items Header
   append(CMD.TEXT_BOLD_ON);
-  append(padLine('ITEM', 'QTY'));
+  append('ITEM (QTY)\n');
   append(CMD.TEXT_BOLD_OFF);
   append(makeDivider('-'));
 
@@ -166,7 +166,7 @@ function buildKotEscPos(data) {
     totalQty += qty;
     const name = item.name || 'Item';
     append(CMD.TEXT_BOLD_ON);
-    append(padLine(name, `x ${qty}`));
+    append(`${name}  x ${qty}\n`);
     append(CMD.TEXT_BOLD_OFF);
     if (item.notes) {
       append(`  * Note: ${item.notes}\n`);

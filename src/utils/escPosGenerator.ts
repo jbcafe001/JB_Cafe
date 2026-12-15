@@ -144,7 +144,7 @@ export function buildKotEscPosBytes(data: KotData): Uint8Array {
 
   // Items Header
   b.cmd(CMD.TEXT_BOLD_ON)
-    .text(padLine('ITEM', 'QTY'))
+    .text('ITEM (QTY)\n')
     .cmd(CMD.TEXT_BOLD_OFF)
     .text(makeDivider('-'));
 
@@ -154,19 +154,21 @@ export function buildKotEscPosBytes(data: KotData): Uint8Array {
     const qty = item.quantity || 1;
     totalQty += qty;
     const itemName = sanitizeAscii(item.name || 'Item');
-    const qtyLabel = `x ${qty}`;
-    const maxNameWidth = LINE_WIDTH - qtyLabel.length - 2;
+    const itemLine = `${itemName}  x ${qty}`;
 
     b.cmd(CMD.TEXT_DOUBLE_HEIGHT).cmd(CMD.TEXT_BOLD_ON);
-    if (itemName.length <= maxNameWidth) {
-      b.text(padLine(itemName, qtyLabel));
+    if (itemLine.length <= LINE_WIDTH) {
+      b.text(`${itemLine}\n`);
     } else {
-      // Wrap long names cleanly while aligning QTY on the first line
-      const firstLine = itemName.slice(0, maxNameWidth);
-      const rest = itemName.slice(maxNameWidth).trim();
-      b.text(padLine(firstLine, qtyLabel));
-      if (rest) {
-        b.text(`${rest}\n`);
+      let remaining = itemLine;
+      while (remaining.length > LINE_WIDTH) {
+        let splitIdx = remaining.lastIndexOf(' ', LINE_WIDTH);
+        if (splitIdx <= 0) splitIdx = LINE_WIDTH;
+        b.text(`${remaining.slice(0, splitIdx).trimEnd()}\n`);
+        remaining = remaining.slice(splitIdx).trimStart();
+      }
+      if (remaining) {
+        b.text(`${remaining}\n`);
       }
     }
     b.cmd(CMD.TEXT_NORMAL).cmd(CMD.TEXT_BOLD_OFF);
