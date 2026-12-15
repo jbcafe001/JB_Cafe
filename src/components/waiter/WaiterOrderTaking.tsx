@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
 import { formatLocalDateStr } from '../../utils/dateUtils';
-import { getMenuItemImage } from '../../utils/menuImages';
+import { getMenuItemImage, getCategoryImageUrl } from '../../utils/menuImages';
 import { downloadKotPdf, printKotTicket, KotData } from '../../utils/kotGenerator';
 import { sendKotToWifiPrinter, isMobileOrTabletDevice } from '../../utils/wifiPrint';
 
@@ -91,7 +91,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 }) => {
   const { menuItems, createOrder, currentUser, addItemsToOrder, stockItems, settings, markOrderPrinted } = useCafe();
 
-  const [selectedCategory, setSelectedCategory] = useState<MenuItemCategory>('All');
+  const [selectedCategory, setSelectedCategory] = useState<Exclude<MenuItemCategory, 'All'> | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<Record<string, OrderItem>>({});
   const [customerName, setCustomerName] = useState('');
@@ -110,25 +110,51 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     return saved !== 'false';
   });
 
-  // Dynamically compute categories for the selected brand
-  const brandCategories: MenuItemCategory[] = useMemo(() => {
+  // Available items for the selected brand
+  const availableBrandItems = useMemo(() => {
     const isKunafa = selectedBrand === 'KUNAFA';
-    const brandItems = menuItems.filter((i) => {
-      const isItemKunafa = i.brand === 'KUNAFA' || KUNAFA_CATEGORIES.includes(i.category as any);
+    return menuItems.filter((item) => {
+      if (!item.available) return false;
+      const isItemKunafa = item.brand === 'KUNAFA' || KUNAFA_CATEGORIES.includes(item.category as any);
       return isKunafa ? isItemKunafa : !isItemKunafa;
     });
-    const presentCats = new Set(brandItems.map((i) => i.category));
+  }, [menuItems, selectedBrand]);
+
+  // Dynamically compute categories (excluding 'All') and item counts for the selected brand
+  const categoryCards = useMemo(() => {
+    const isKunafa = selectedBrand === 'KUNAFA';
+    const counts = new Map<string, number>();
+    availableBrandItems.forEach((item) => {
+      counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    });
 
     const masterList = isKunafa
       ? KUNAFA_CATEGORIES
-      : CATEGORIES.filter((c) => c !== 'All' && !KUNAFA_CATEGORIES.includes(c as any));
+      : CATEGORIES.filter((c): c is Exclude<MenuItemCategory, 'All'> => c !== 'All' && !KUNAFA_CATEGORIES.includes(c as any));
 
-    const filteredMaster = presentCats.size > 0
-      ? masterList.filter((c) => presentCats.has(c as any))
-      : masterList;
+    const categoriesToShow =
+      counts.size > 0
+        ? masterList.filter((c) => (counts.get(c) || 0) > 0)
+        : masterList;
 
-    return ['All', ...filteredMaster];
-  }, [menuItems, selectedBrand]);
+    return categoriesToShow.map((cat) => ({
+      category: cat,
+      count: counts.get(cat) || 0,
+      image: getCategoryImageUrl(cat),
+    }));
+  }, [availableBrandItems, selectedBrand]);
+
+  // Count of cart items per category for badges on category square boxes
+  const cartQtyByCategory = useMemo(() => {
+    const map: Record<string, number> = {};
+    (Object.values(cart) as OrderItem[]).forEach((cartItem) => {
+      const mi = menuItems.find((m) => m.id === cartItem.menuItemId || m.name === cartItem.name);
+      if (mi?.category) {
+        map[mi.category] = (map[mi.category] || 0) + cartItem.quantity;
+      }
+    });
+    return map;
+  }, [cart, menuItems]);
 
   // Calculate how much of each stock item is currently reserved in the cart
   const usedStockMap = useMemo(() => {
@@ -165,16 +191,15 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     else if (showReviewModal) setShowReviewModal(false);
   }, showReviewModal || showPaymentModal);
 
-  // Filter items strictly by selected brand and category
-  const filteredItems = menuItems.filter((item) => {
-    if (!item.available) return false;
-    const isItemKunafa = item.brand === 'KUNAFA' || KUNAFA_CATEGORIES.includes(item.category as any);
-    const itemBrand = isItemKunafa ? 'KUNAFA' : 'JB Cafe';
-    if (itemBrand !== selectedBrand) return false;
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+  const isShowingItems = selectedCategory !== null || trimmedSearch.length > 0;
 
+  // Filter items strictly by selected brand, selected category (if any), and search query
+  const filteredItems = availableBrandItems.filter((item) => {
     const matchesCategory =
-      selectedCategory === 'All' || item.category === selectedCategory;
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      selectedCategory === null || item.category === selectedCategory;
+    const matchesSearch =
+      trimmedSearch === '' || item.name.toLowerCase().includes(trimmedSearch);
     return matchesCategory && matchesSearch;
   });
 
@@ -407,8 +432,14 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       <div className="bg-white border-b border-stone-200/80 px-4 py-3 flex items-center justify-between sticky top-0 z-10 shadow-xs">
         <div className="flex items-center space-x-2">
           <button
-            onClick={onBack}
-            className="p-1.5 -ml-1 text-stone-600 hover:text-stone-900 rounded-lg hover:bg-stone-100"
+            onClick={() => {
+              if (selectedCategory !== null) {
+                setSelectedCategory(null);
+              } else {
+                onBack();
+              }
+            }}
+            className="p-1.5 -ml-1 text-stone-600 hover:text-stone-900 rounded-lg hover:bg-stone-100 cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -426,7 +457,9 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                 {selectedBrand === 'KUNAFA' ? 'Kunafa' : 'JB Cafe'}
               </span>
             </div>
-            <p className="text-[11px] text-stone-500">Taking new order</p>
+            <p className="text-[11px] text-stone-500">
+              {selectedCategory ? `Category: ${selectedCategory}` : 'Select a category to add items'}
+            </p>
           </div>
         </div>
 
@@ -441,8 +474,8 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
         )}
       </div>
 
-      {/* Search & Fast Category Filters */}
-      <div className="p-3 bg-white border-b border-stone-100 space-y-2">
+      {/* Search Bar & Category Breadcrumb */}
+      <div className="p-3 bg-white border-b border-stone-100 space-y-2.5">
         <div className="relative">
           <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
           <input
@@ -450,108 +483,184 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`Search ${selectedBrand === 'KUNAFA' ? 'kunafa, cheesecake...' : 'cappuccino, sandwich...'}`}
-            className="w-full pl-9 pr-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs sm:text-sm text-stone-800 placeholder-stone-400 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+            className="w-full pl-9 pr-8 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs sm:text-sm text-stone-800 placeholder-stone-400 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-2.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+              title="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {/* Categories Pills */}
-        <div className="flex space-x-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {brandCategories.map((cat) => (
+        {selectedCategory !== null && (
+          <div className="flex items-center justify-between gap-2">
             <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                selectedCategory === cat
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200/80'
-              }`}
+              type="button"
+              onClick={() => setSelectedCategory(null)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer"
             >
-              {cat}
+              <ArrowLeft className="w-3.5 h-3.5 text-amber-700" />
+              <span>All Categories</span>
             </button>
-          ))}
-        </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-white border border-stone-200 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                <img
+                  src={getCategoryImageUrl(selectedCategory)}
+                  alt={selectedCategory}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <span className="font-extrabold text-stone-900 text-xs sm:text-sm truncate">
+                {selectedCategory}
+              </span>
+              <span className="text-[11px] text-stone-500 font-semibold shrink-0">
+                ({filteredItems.length})
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Menu Item Cards Grid */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 pb-28">
-        {filteredItems.length === 0 ? (
-          <div className="text-center py-12 text-stone-400">
+      {/* Category Square Grid OR Selected Category / Search Item List */}
+      <div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-28">
+        {!isShowingItems ? (
+          categoryCards.length === 0 ? (
+            <div className="text-center py-12 text-stone-400">
+              <p className="text-sm">No categories available.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+              {categoryCards.map(({ category, count, image }) => {
+                const inCartQty = cartQtyByCategory[category] || 0;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => setSelectedCategory(category)}
+                    className="group relative aspect-square bg-white border border-stone-200/90 hover:border-amber-400 rounded-2xl p-3 flex flex-col items-center justify-between shadow-xs hover:shadow-md transition-all active:scale-95 cursor-pointer text-center overflow-hidden"
+                  >
+                    {inCartQty > 0 && (
+                      <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black shadow-xs">
+                        {inCartQty}
+                      </span>
+                    )}
+
+                    <div className="w-full flex-1 min-h-0 flex items-center justify-center p-1.5 sm:p-2 bg-stone-50/70 rounded-xl border border-stone-100 overflow-hidden">
+                      <img
+                        src={image}
+                        alt={category}
+                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-200"
+                        loading="lazy"
+                      />
+                    </div>
+
+                    <div className="pt-2 w-full shrink-0">
+                      <h3 className="font-extrabold text-stone-900 text-xs sm:text-sm leading-tight truncate">
+                        {category}
+                      </h3>
+                      <p className="text-[10px] sm:text-[11px] text-stone-500 font-semibold mt-0.5">
+                        {count} {count === 1 ? 'item' : 'items'}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        ) : filteredItems.length === 0 ? (
+          <div className="text-center py-12 text-stone-400 space-y-2">
             <p className="text-sm">No items found.</p>
+            {selectedCategory !== null && trimmedSearch && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer"
+              >
+                Search across all categories
+              </button>
+            )}
           </div>
         ) : (
-          filteredItems.map((item) => {
-            const currentQty = cart[item.id]?.quantity || 0;
-            const additionalAvailable = getAdditionalAvailable(item);
-            const isOutOfStock = additionalAvailable !== null && additionalAvailable <= 0 && currentQty === 0;
-            const canAddMore = additionalAvailable === null || additionalAvailable > 0;
-            
-            return (
-              <div
-                key={item.id}
-                className={`bg-white border rounded-xl p-3 flex items-center justify-between transition-shadow gap-3 ${isOutOfStock ? 'border-red-200 bg-red-50/30 opacity-75' : 'border-stone-200/80 shadow-xs hover:shadow-sm'}`}
-              >
-                {/* Item category image with uniform pure white background */}
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white border border-stone-200/80 p-1 shrink-0 flex items-center justify-center shadow-2xs overflow-hidden">
-                  <img
-                    src={getMenuItemImage(item)}
-                    alt={item.name}
-                    className="max-h-full max-w-full object-contain"
-                    loading="lazy"
-                  />
-                </div>
+          <div className="space-y-2.5">
+            {filteredItems.map((item) => {
+              const currentQty = cart[item.id]?.quantity || 0;
+              const additionalAvailable = getAdditionalAvailable(item);
+              const isOutOfStock = additionalAvailable !== null && additionalAvailable <= 0 && currentQty === 0;
+              const canAddMore = additionalAvailable === null || additionalAvailable > 0;
 
-                <div className="pr-2 flex-1 min-w-0">
-                  <h4 className="font-bold text-stone-900 text-sm flex items-center gap-2">
-                    {item.name}
-                  </h4>
-                  <p className="text-xs text-stone-500 line-clamp-1">{item.description}</p>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="font-bold text-amber-700 text-sm inline-block">
-                      ₹{item.price}
-                    </span>
-                    {additionalAvailable !== null && (
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-sm font-bold ${additionalAvailable > 0 ? 'bg-amber-100 text-amber-800' : currentQty > 0 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'}`}>
-                        {additionalAvailable > 0 ? `${additionalAvailable} more available` : currentQty > 0 ? 'Limit Reached' : 'Out of stock'}
+              return (
+                <div
+                  key={item.id}
+                  className={`bg-white border rounded-xl p-3 flex items-center justify-between transition-shadow gap-3 ${isOutOfStock ? 'border-red-200 bg-red-50/30 opacity-75' : 'border-stone-200/80 shadow-xs hover:shadow-sm'}`}
+                >
+                  {/* Item category image with uniform pure white background */}
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white border border-stone-200/80 p-1 shrink-0 flex items-center justify-center shadow-2xs overflow-hidden">
+                    <img
+                      src={getMenuItemImage(item)}
+                      alt={item.name}
+                      className="max-h-full max-w-full object-contain"
+                      loading="lazy"
+                    />
+                  </div>
+
+                  <div className="pr-2 flex-1 min-w-0">
+                    <h4 className="font-bold text-stone-900 text-sm flex items-center gap-2">
+                      {item.name}
+                    </h4>
+                    <p className="text-xs text-stone-500 line-clamp-1">{item.description}</p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-bold text-amber-700 text-sm inline-block">
+                        ₹{item.price}
                       </span>
+                      {additionalAvailable !== null && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-sm font-bold ${additionalAvailable > 0 ? 'bg-amber-100 text-amber-800' : currentQty > 0 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'}`}>
+                          {additionalAvailable > 0 ? `${additionalAvailable} more available` : currentQty > 0 ? 'Limit Reached' : 'Out of stock'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Instant Quantity Tap Controls */}
+                  <div>
+                    {currentQty === 0 ? (
+                      <button
+                        id={`add-btn-${item.id}`}
+                        disabled={!canAddMore}
+                        onClick={() => handleAddItem(item.id, item.name, item.price)}
+                        className={`w-10 h-10 rounded-xl border font-bold flex items-center justify-center transition-colors shadow-xs ${!canAddMore ? 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-300 active:scale-95'}`}
+                      >
+                        <Plus className="w-5 h-5" />
+                      </button>
+                    ) : (
+                      <div className="flex items-center space-x-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200">
+                        <button
+                          onClick={() => handleDecreaseItem(item.id)}
+                          className="w-8 h-8 rounded-lg bg-white text-stone-700 hover:bg-stone-50 flex items-center justify-center shadow-xs font-bold active:scale-95"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <span className="w-6 text-center font-bold text-stone-900 text-sm">
+                          {currentQty}
+                        </span>
+                        <button
+                          disabled={!canAddMore}
+                          onClick={() => handleAddItem(item.id, item.name, item.price)}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-xs font-bold ${!canAddMore ? 'bg-stone-200 text-stone-400 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700 text-white active:scale-95'}`}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
-
-                {/* Instant Quantity Tap Controls */}
-                <div>
-                  {currentQty === 0 ? (
-                    <button
-                      id={`add-btn-${item.id}`}
-                      disabled={!canAddMore}
-                      onClick={() => handleAddItem(item.id, item.name, item.price)}
-                      className={`w-10 h-10 rounded-xl border font-bold flex items-center justify-center transition-colors shadow-xs ${!canAddMore ? 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-300 active:scale-95'}`}
-                    >
-                      <Plus className="w-5 h-5" />
-                    </button>
-                  ) : (
-                    <div className="flex items-center space-x-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200">
-                      <button
-                        onClick={() => handleDecreaseItem(item.id)}
-                        className="w-8 h-8 rounded-lg bg-white text-stone-700 hover:bg-stone-50 flex items-center justify-center shadow-xs font-bold active:scale-95"
-                      >
-                        <Minus className="w-4 h-4" />
-                      </button>
-                      <span className="w-6 text-center font-bold text-stone-900 text-sm">
-                        {currentQty}
-                      </span>
-                      <button
-                        disabled={!canAddMore}
-                        onClick={() => handleAddItem(item.id, item.name, item.price)}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-xs font-bold ${!canAddMore ? 'bg-stone-200 text-stone-400 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700 text-white active:scale-95'}`}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 
