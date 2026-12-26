@@ -17,7 +17,9 @@ const statusColor: Record<TableStatus, { bg: string; border: string; text: strin
   served:     { bg: 'bg-purple-50 hover:bg-purple-100/70',    border: 'border-purple-500',  text: 'text-purple-900',  dot: 'bg-emerald-500' },
 };
 
-const zoneStyles: Record<'G' | 'J' | 'Sm' | 'C', { bg: string; border: string; text: string; subtext: string }> = {
+type ZoneType = 'G' | 'J' | 'Sm' | 'Red' | 'Blue' | 'Green' | 'Yellow';
+
+const zoneStyles: Record<ZoneType, { bg: string; border: string; text: string; subtext: string }> = {
   Sm: {
     bg: 'bg-rose-50 hover:bg-rose-100/70',
     border: 'border-rose-400',
@@ -30,11 +32,29 @@ const zoneStyles: Record<'G' | 'J' | 'Sm' | 'C', { bg: string; border: string; t
     text: 'text-amber-900',
     subtext: 'text-amber-700',
   },
-  C: {
-    bg: 'bg-sky-50 hover:bg-sky-100/70',
-    border: 'border-sky-400',
-    text: 'text-sky-900',
-    subtext: 'text-sky-700',
+  Red: {
+    bg: 'bg-red-50 hover:bg-red-100/80',
+    border: 'border-red-500',
+    text: 'text-red-900',
+    subtext: 'text-red-700',
+  },
+  Blue: {
+    bg: 'bg-blue-50 hover:bg-blue-100/80',
+    border: 'border-blue-500',
+    text: 'text-blue-900',
+    subtext: 'text-blue-700',
+  },
+  Green: {
+    bg: 'bg-emerald-50 hover:bg-emerald-100/80',
+    border: 'border-emerald-500',
+    text: 'text-emerald-900',
+    subtext: 'text-emerald-700',
+  },
+  Yellow: {
+    bg: 'bg-yellow-50 hover:bg-yellow-100/80',
+    border: 'border-yellow-500',
+    text: 'text-yellow-900',
+    subtext: 'text-yellow-700',
   },
   G: {
     bg: 'bg-emerald-50 hover:bg-emerald-100/70',
@@ -60,13 +80,21 @@ export const SeatMap: React.FC<SeatMapProps> = ({
     tableMap.set(t.number.replace(/\s+/g, ''), t);
   });
 
+  const COLOR_TABLE_IDS: Record<string, string> = {
+    Red: 'tbl-c-1',
+    Blue: 'tbl-c-2',
+    Green: 'tbl-c-3',
+    Yellow: 'tbl-c-4',
+  };
+
   /* ── Table Cell (Identical Wide Horizontal Card View) ─── */
-  const TableCell: React.FC<{ number: string; zone?: 'G' | 'J' | 'Sm' | 'C' }> = ({ number, zone }) => {
+  const TableCell: React.FC<{ number: string; zone?: ZoneType }> = ({ number, zone }) => {
     const table = tableMap.get(number) || tableMap.get(number.toLowerCase()) || tableMap.get(number.replace(/\s+/g, ''));
+    const isColorTable = number in COLOR_TABLE_IDS;
     const fallbackTable: Table = {
-      id: `tbl-${number.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+      id: COLOR_TABLE_IDS[number] || `tbl-${number.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
       number,
-      name: `Table ${number}`,
+      name: isColorTable ? number : `Table ${number}`,
       seats: 4,
       status: 'available',
     };
@@ -101,7 +129,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
         <span className={`font-black text-sm sm:text-base leading-tight text-center tracking-tight ${textClass}`}>
           {number}
         </span>
-        {zone && zoneStyle && (
+        {zone && zoneStyle && !['Red', 'Blue', 'Green', 'Yellow'].includes(zone) && (
           <span className={`text-[10px] font-extrabold leading-none mt-1 tracking-wider uppercase ${zoneStyle.subtext}`}>
             {zone}
           </span>
@@ -115,7 +143,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
     label?: string;
     labelColor?: string;
     topSpacer?: number;
-    items: { number: string; zone?: 'G' | 'J' | 'Sm' | 'C'; spacerAfter?: boolean }[];
+    items: { number: string; zone?: ZoneType; spacerAfter?: boolean }[];
   }> = ({ label, labelColor = 'text-stone-400', topSpacer = 0, items }) => (
     <div className="flex flex-col items-center gap-2 w-full">
       {/* label row */}
@@ -160,8 +188,8 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               8-column layout (matching floor plan):
                 Cols 1-2: Smoking (Sm-2, Sm-1)
                 Col 3: Jhula (J-9)
-                Col 4: C (C-3, C-4)
-                Cols 5-8: Kunafa Counter & Tables (P-6..P-1, C-2, C-1, J-6, J-5)
+                Col 4: Color Zone (Green, Yellow)
+                Cols 5-8: Kunafa Counter & Tables (P-6..P-1, Blue, Red, J-6, J-5)
           ════════════════════════════════════════════════════════ */}
           <div className="grid grid-cols-8 gap-3 sm:gap-4 md:gap-5 w-full mb-6">
 
@@ -181,17 +209,17 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               items={[{ number: 'J-9', zone: 'J' }]}
             />
 
-            {/* Col 4: C-3 & C-4 */}
+            {/* Col 4: Green & Yellow (formerly C-3 & C-4) */}
             <Col
-              label="C"
-              labelColor="text-sky-600"
+              label="Zone"
+              labelColor="text-stone-500"
               items={[
-                { number: 'C-3', zone: 'C' },
-                { number: 'C-4', zone: 'C' },
+                { number: 'Green', zone: 'Green' },
+                { number: 'Yellow', zone: 'Yellow' },
               ]}
             />
 
-            {/* Col 5-8: Kunafa Counter badge + P / C / J tables */}
+            {/* Col 5-8: Kunafa Counter badge + P / Color / J tables */}
             <div className="col-span-4 flex flex-col items-center w-full">
               {/* Kunafa counter badge */}
               <div className="inline-flex items-center justify-center gap-1.5 px-4 py-1 rounded-lg border-2 border-rose-400 bg-rose-50 text-rose-900 text-xs font-black select-none cursor-default mb-1 w-full max-w-sm text-center shadow-xs">
@@ -203,11 +231,11 @@ export const SeatMap: React.FC<SeatMapProps> = ({
                 <Col items={[{ number: 'P-6' }, { number: 'P-5' }, { number: 'P-4' }]} />
                 {/* P-3, P-2, P-1 */}
                 <Col items={[{ number: 'P-3' }, { number: 'P-2' }, { number: 'P-1' }]} />
-                {/* C-2 (row 1), spacer, C-1 (row 3) */}
+                {/* Blue (row 1), spacer, Red (row 3) (formerly C-2, C-1) */}
                 <Col
                   items={[
-                    { number: 'C-2', zone: 'C', spacerAfter: true },
-                    { number: 'C-1', zone: 'C' },
+                    { number: 'Blue', zone: 'Blue', spacerAfter: true },
+                    { number: 'Red', zone: 'Red' },
                   ]}
                 />
                 {/* J-6 (row 1), spacer, J-5 (row 3) */}
@@ -337,7 +365,13 @@ export const SeatMap: React.FC<SeatMapProps> = ({
                 <span className="w-3.5 h-3.5 rounded-md border-2 border-rose-400 bg-rose-50 inline-block shadow-2xs" /> Smoking
               </span>
               <span className="flex items-center gap-2 text-xs font-semibold text-stone-500">
-                <span className="w-3.5 h-3.5 rounded-md border-2 border-sky-400 bg-sky-50 inline-block shadow-2xs" /> C-Zone
+                <span className="inline-flex gap-0.5">
+                  <span className="w-2.5 h-3.5 rounded-sm bg-red-500 inline-block" />
+                  <span className="w-2.5 h-3.5 rounded-sm bg-blue-500 inline-block" />
+                  <span className="w-2.5 h-3.5 rounded-sm bg-emerald-500 inline-block" />
+                  <span className="w-2.5 h-3.5 rounded-sm bg-yellow-400 inline-block" />
+                </span>
+                Red / Blue / Green / Yellow
               </span>
             </div>
           )}

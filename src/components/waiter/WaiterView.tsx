@@ -49,11 +49,12 @@ export const WaiterView: React.FC = () => {
         <>
           {/* Main Tab Screen */}
           {activeTab === 'home' && (
-            <WaiterHome
-              onSelectTable={handleSelectTable}
+            <WaiterOrderTaking
+              table={null}
+              selectedBrand={waiterBrand}
+              showWaiterHeader={true}
+              onOrderSent={handleOrderSent}
               onNavigateToOrders={() => setActiveTab('orders')}
-              onNavigateToTables={() => setActiveTab('tables')}
-              onNavigateToProfile={() => setActiveTab('profile')}
             />
           )}
 

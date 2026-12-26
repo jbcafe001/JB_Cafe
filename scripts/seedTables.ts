@@ -20,16 +20,16 @@ export const FIXED_TABLES = [
   { number: 'Sm-2', zone: 'Sm', seats: 2 },
   { number: 'Sm-1', zone: 'Sm', seats: 2 },
   { number: 'J-9',  zone: 'J',  seats: 4 },
-  { number: 'C-3',  zone: 'C',  seats: 4 },
-  { number: 'C-4',  zone: 'C',  seats: 4 },
+  { id: 'tbl-c-3', number: 'Green',  zone: 'Green',  seats: 4 },
+  { id: 'tbl-c-4', number: 'Yellow', zone: 'Yellow', seats: 4 },
   { number: 'P-6',  seats: 4 },
   { number: 'P-5',  seats: 4 },
   { number: 'P-4',  seats: 4 },
   { number: 'P-3',  seats: 4 },
   { number: 'P-2',  seats: 4 },
   { number: 'P-1',  seats: 4 },
-  { number: 'C-2',  zone: 'C',  seats: 4 },
-  { number: 'C-1',  zone: 'C',  seats: 4 },
+  { id: 'tbl-c-2', number: 'Blue',   zone: 'Blue',   seats: 4 },
+  { id: 'tbl-c-1', number: 'Red',    zone: 'Red',    seats: 4 },
   { number: 'J-6',  zone: 'J',  seats: 4 },
   { number: 'J-5',  zone: 'J',  seats: 4 },
 
@@ -99,12 +99,13 @@ async function seed() {
   }
 
   // Insert all fixed tables
-  for (const t of FIXED_TABLES) {
-    const docId = `tbl-${t.number.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+  for (const t of FIXED_TABLES as Array<{ id?: string; number: string; zone?: string; seats?: number }>) {
+    const docId = t.id || `tbl-${t.number.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+    const isColorTable = ['Red', 'Blue', 'Green', 'Yellow'].includes(t.number);
     const tableData = {
       id: docId,
       number: t.number,
-      name: `Table ${t.number}`,
+      name: isColorTable ? t.number : `Table ${t.number}`,
       seats: t.seats || 4,
       status: 'available',
     };

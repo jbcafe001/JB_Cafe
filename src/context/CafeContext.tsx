@@ -354,8 +354,37 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     // Shared collections for all roles
+    const LEGACY_TABLE_RENAMES: Record<string, { number: string; name: string }> = {
+      'C-1': { number: 'Red', name: 'Red' },
+      'C-2': { number: 'Blue', name: 'Blue' },
+      'C-3': { number: 'Green', name: 'Green' },
+      'C-4': { number: 'Yellow', name: 'Yellow' },
+    };
+
     attachListener('users', setUsers);
-    attachListener('tables', setTables);
+    attachListener('tables', (rawTables: Table[]) => {
+      const normalized = rawTables.map((t) => {
+        const rename = LEGACY_TABLE_RENAMES[t.number] ||
+          (t.id === 'tbl-c-1'
+            ? LEGACY_TABLE_RENAMES['C-1']
+            : t.id === 'tbl-c-2'
+            ? LEGACY_TABLE_RENAMES['C-2']
+            : t.id === 'tbl-c-3'
+            ? LEGACY_TABLE_RENAMES['C-3']
+            : t.id === 'tbl-c-4'
+            ? LEGACY_TABLE_RENAMES['C-4']
+            : undefined);
+        if (rename && (t.number !== rename.number || t.name !== rename.name)) {
+          updateDoc(doc(db, 'tables', t.id), {
+            number: rename.number,
+            name: rename.name,
+          }).catch(console.error);
+          return { ...t, number: rename.number, name: rename.name };
+        }
+        return t;
+      });
+      setTables(normalized);
+    });
     attachListener('menuItems', (rawItems: MenuItem[]) => {
       const enriched = rawItems.map((item) => {
         const resolvedImage = item.image || getCategoryImageUrl(item.category);
@@ -636,7 +665,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const createdOrders: Order[] = [];
     const table = tables.find((t) => t.id === tableId);
-    const tableNumStr = table ? table.name : 'Table';
+    const tableNumStr = table ? table.name : (isParcel ? 'Parcel' : 'Table');
 
     // Order date follows system calendar date; order number resets to 1 per configured shift
     const now = new Date();
@@ -698,13 +727,15 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cleanOrder = JSON.parse(JSON.stringify(newOrder));
       setDoc(doc(db, 'orders', newOrder.id), cleanOrder).catch(console.error);
 
-      // Update Table status to occupied
-      updateDoc(doc(db, 'tables', tableId), {
-        status: 'occupied',
-        currentOrderId: newOrder.id,
-        activeWaiterId: newOrder.waiterId,
-        activeWaiterName: newOrder.waiterName,
-      }).catch(console.error);
+      // Update Table status to occupied (skip for table-less Parcel orders)
+      if (table) {
+        updateDoc(doc(db, 'tables', tableId), {
+          status: 'occupied',
+          currentOrderId: newOrder.id,
+          activeWaiterId: newOrder.waiterId,
+          activeWaiterName: newOrder.waiterName,
+        }).catch(console.error);
+      }
 
       // Notify Waiter / Staff
       addNotification(`New order ${orderNumber} placed for ${tableNumStr}`, 'waiter');
@@ -1041,28 +1072,30 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }).catch(console.error);
 
     // 1. Free Table (only if no other active orders remain)
-    getDocs(query(
-      collection(db, 'orders'),
-      where('tableId', '==', completedOrder.tableId),
-      where('status', 'in', ['new', 'preparing', 'ready', 'served'])
-    )).then(snap => {
-      const activeDocs = snap.docs.filter(d => d.id !== orderId);
-      if (activeDocs.length === 0) {
-        updateDoc(doc(db, 'tables', completedOrder.tableId), {
-          status: 'available',
-          currentOrderId: null,
-          activeWaiterId: null,
-          activeWaiterName: null,
-        }).catch(console.error);
-      } else {
-        const nextActive = activeDocs[0].data();
-        updateDoc(doc(db, 'tables', completedOrder.tableId), {
-          currentOrderId: activeDocs[0].id,
-          activeWaiterId: nextActive.waiterId,
-          activeWaiterName: nextActive.waiterName,
-        }).catch(console.error);
-      }
-    }).catch(console.error);
+    if (completedOrder.tableId && completedOrder.tableId !== 'parcel') {
+      getDocs(query(
+        collection(db, 'orders'),
+        where('tableId', '==', completedOrder.tableId),
+        where('status', 'in', ['new', 'preparing', 'ready', 'served'])
+      )).then(snap => {
+        const activeDocs = snap.docs.filter(d => d.id !== orderId);
+        if (activeDocs.length === 0) {
+          updateDoc(doc(db, 'tables', completedOrder.tableId), {
+            status: 'available',
+            currentOrderId: null,
+            activeWaiterId: null,
+            activeWaiterName: null,
+          }).catch(console.error);
+        } else {
+          const nextActive = activeDocs[0].data();
+          updateDoc(doc(db, 'tables', completedOrder.tableId), {
+            currentOrderId: activeDocs[0].id,
+            activeWaiterId: nextActive.waiterId,
+            activeWaiterName: nextActive.waiterName,
+          }).catch(console.error);
+        }
+      }).catch(console.error);
+    }
 
     // 2. Automatically Deduct Ingredients from Stock
     // Calculate total ingredients used by completed order items
@@ -1116,7 +1149,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     updateDoc(doc(db, 'orders', orderId), { status: 'cancelled' }).catch(console.error);
 
-    if (ord.tableId) {
+    if (ord.tableId && ord.tableId !== 'parcel') {
       getDocs(query(
         collection(db, 'orders'),
         where('tableId', '==', ord.tableId),
@@ -1152,7 +1185,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     delete localMaxSeqByPrefixRef.current[ordShift];
     await deleteDoc(doc(db, 'orders', orderId)).catch(console.error);
 
-    if (ord.tableId) {
+    if (ord.tableId && ord.tableId !== 'parcel') {
       getDocs(query(
         collection(db, 'orders'),
         where('tableId', '==', ord.tableId),
