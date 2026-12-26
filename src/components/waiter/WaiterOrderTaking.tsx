@@ -25,6 +25,7 @@ import {
   Grid,
   Utensils,
   ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import { useModalClose } from '../../hooks/useModalClose';
 import { formatLocalDateStr } from '../../utils/dateUtils';
@@ -111,6 +112,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
   const [selectedTable, setSelectedTable] = useState<Table | null>(table);
   const [showTablePickerModal, setShowTablePickerModal] = useState(false);
+  const [returnToReviewOnPick, setReturnToReviewOnPick] = useState(false);
   const [tablePickerView, setTablePickerView] = useState<'map' | 'grid'>('map');
   const [selectedCategory, setSelectedCategory] = useState<Exclude<MenuItemCategory, 'All'> | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -217,10 +219,17 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
     }
     return maxQty === Infinity ? null : maxQty;
   };
+  const closeTablePicker = () => {
+    setShowTablePickerModal(false);
+    if (selectedTable?.id === 'parcel') {
+      setIsParcel(true);
+    }
+  };
+
   useModalClose(() => {
     if (showPaymentModal) setShowPaymentModal(false);
     else if (showReviewModal) setShowReviewModal(false);
-    else if (showTablePickerModal) setShowTablePickerModal(false);
+    else if (showTablePickerModal) closeTablePicker();
   }, showReviewModal || showPaymentModal || showTablePickerModal);
 
   const trimmedSearch = searchQuery.trim().toLowerCase();
@@ -283,26 +292,37 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   const totalItemCount = cartItemsList.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cartItemsList.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
+  const openTablePicker = (returnToReview: boolean) => {
+    setReturnToReviewOnPick(returnToReview);
+    setShowReviewModal(false);
+    setShowTablePickerModal(true);
+  };
+
   const handleOpenCartFlow = () => {
     if (cartItemsList.length === 0) return;
     if (!activeTable) {
-      setShowTablePickerModal(true);
+      openTablePicker(true);
     } else {
       setShowReviewModal(true);
     }
   };
 
   const handlePickTable = (picked: Table, asParcel: boolean = false) => {
+    const prevAutoGuest = selectedTable ? `${selectedTable.name} Guest` : '';
     setSelectedTable(picked);
     setIsParcel(asParcel);
+    if (prevAutoGuest && customerName.trim() === prevAutoGuest) {
+      setCustomerName(`${picked.name} Guest`);
+    }
     setShowTablePickerModal(false);
-    setShowReviewModal(true);
+    if (returnToReviewOnPick) {
+      setShowReviewModal(true);
+    }
   };
 
   const handleReviewConfirm = () => {
-    if (!activeTable) {
-      setShowReviewModal(false);
-      setShowTablePickerModal(true);
+    if (!activeTable || (!isParcel && activeTable.id === 'parcel')) {
+      openTablePicker(true);
       return;
     }
     const resolvedName = customerName.trim() || `${activeTable.name} Guest`;
@@ -527,7 +547,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
             </button>
           )}
           <div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 flex-wrap gap-y-1">
               <span className="font-extrabold text-stone-900 text-base">
                 {activeTable ? activeTable.name : 'Take Order'}
               </span>
@@ -535,6 +555,17 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                 <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium">
                   {activeTable.seats} Guests
                 </span>
+              )}
+              {activeTable && (
+                <button
+                  type="button"
+                  onClick={() => openTablePicker(false)}
+                  className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Change selected seat / table"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Change Seat</span>
+                </button>
               )}
               <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
                 selectedBrand === 'KUNAFA'
@@ -770,9 +801,21 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                   {totalItemCount} {totalItemCount === 1 ? 'item' : 'items'}
                 </span>
               </div>
-              <p className="text-[11px] text-amber-800 font-bold">
-                {activeTable ? `Ready for ${activeTable.name}` : 'Next: Select table / seat'}
-              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <p className="text-[11px] text-amber-800 font-bold">
+                  {activeTable ? `Ready for ${activeTable.name}` : 'Next: Select table / seat'}
+                </p>
+                {activeTable && (
+                  <button
+                    type="button"
+                    onClick={() => openTablePicker(false)}
+                    className="text-[10px] font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-2.5 h-2.5" />
+                    <span>Change</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <button
@@ -791,7 +834,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       {showTablePickerModal && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setShowTablePickerModal(false)}
+          onClick={closeTablePicker}
         >
           <div
             className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
@@ -838,7 +881,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setShowTablePickerModal(false)}
+                  onClick={closeTablePicker}
                   className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -869,12 +912,14 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                     tables={tables}
                     onTableClick={(tbl) => handlePickTable(tbl, false)}
                     interactive={true}
+                    selectedTableId={activeTable?.id}
                   />
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
                   {tables.map((t) => {
                     const isAvailable = t.status === 'available';
+                    const isSelected = activeTable?.id === t.id;
                     return (
                       <button
                         key={t.id}
@@ -884,7 +929,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                           isAvailable
                             ? 'bg-emerald-50/60 hover:bg-emerald-100/70 border-emerald-300'
                             : 'bg-amber-50/70 hover:bg-amber-100/70 border-amber-300'
-                        }`}
+                        } ${isSelected ? 'ring-2 ring-amber-600 ring-offset-1' : ''}`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-black text-stone-900 text-sm">{t.name}</span>
@@ -914,17 +959,15 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
             {/* Header */}
             <div className="p-4 border-b border-amber-200/70 flex items-center justify-between bg-gradient-to-r from-amber-50 via-[#FAF7F2] to-orange-50/80">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-extrabold text-stone-900 text-base">{activeTable.name} — Order Review</h3>
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowReviewModal(false);
-                      setShowTablePickerModal(true);
-                    }}
-                    className="text-[10px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                    onClick={() => openTablePicker(true)}
+                    className="text-[11px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    Change
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Change Seat</span>
                   </button>
                 </div>
                 <p className="text-xs text-stone-500">Confirm items before sending to kitchen</p>
@@ -992,7 +1035,14 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                 <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80">
                   <button
                     type="button"
-                    onClick={() => setIsParcel(false)}
+                    onClick={() => {
+                      if (isParcel || activeTable.id === 'parcel') {
+                        setIsParcel(false);
+                        openTablePicker(true);
+                      } else {
+                        setIsParcel(false);
+                      }
+                    }}
                     className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                       !isParcel
                         ? 'bg-white text-stone-900 shadow-xs'

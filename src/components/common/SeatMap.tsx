@@ -7,6 +7,7 @@ interface SeatMapProps {
   interactive?: boolean;
   showControls?: boolean;
   showLegend?: boolean;
+  selectedTableId?: string | null;
 }
 
 const statusColor: Record<TableStatus, { bg: string; border: string; text: string; dot: string }> = {
@@ -70,6 +71,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
   interactive = true,
   showControls = true,
   showLegend = true,
+  selectedTableId = null,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -103,6 +105,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
     const c      = statusColor[status] ?? statusColor.available;
 
     const zoneStyle = zone ? zoneStyles[zone] : null;
+    const isSelected = Boolean(selectedTableId && effectiveTable.id === selectedTableId);
 
     // Use zone styling (border, background, text) when table belongs to a zone
     // Otherwise fallback to status styling
@@ -120,12 +123,13 @@ export const SeatMap: React.FC<SeatMapProps> = ({
           'h-14 sm:h-16',
           bgClass,
           borderClass,
+          isSelected ? 'ring-2 ring-amber-600 ring-offset-1 shadow-md' : '',
           interactive
             ? 'cursor-pointer hover:brightness-95 hover:shadow-md hover:scale-[1.02] active:scale-95'
             : 'cursor-default',
         ].join(' ')}
       >
-        <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs" />
+        <span className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full shadow-xs ${isSelected ? 'bg-amber-600 animate-pulse' : 'bg-emerald-500'}`} />
         <span className={`font-black text-sm sm:text-base leading-tight text-center tracking-tight ${textClass}`}>
           {number}
         </span>
