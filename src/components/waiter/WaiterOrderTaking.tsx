@@ -897,7 +897,9 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
               <button
                 type="button"
                 onClick={() => handlePickTable(PARCEL_VIRTUAL_TABLE, true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer ${
+                  activeTable?.id === 'parcel' ? 'ring-2 ring-amber-500 ring-offset-1' : ''
+                }`}
               >
                 <Package className="w-3.5 h-3.5 text-amber-400" />
                 <span>Parcel / Takeaway (No Table)</span>
@@ -1053,7 +1055,14 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsParcel(true)}
+                    onClick={() => {
+                      const prevAutoGuest = selectedTable ? `${selectedTable.name} Guest` : '';
+                      setSelectedTable(PARCEL_VIRTUAL_TABLE);
+                      setIsParcel(true);
+                      if (prevAutoGuest && customerName.trim() === prevAutoGuest) {
+                        setCustomerName('Parcel Guest');
+                      }
+                    }}
                     className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                       isParcel
                         ? 'bg-amber-600 text-white shadow-xs'
