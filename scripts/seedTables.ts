@@ -19,7 +19,7 @@ export const FIXED_TABLES = [
   // Kunafa Section
   { number: 'Sm-2', zone: 'Sm', seats: 2 },
   { number: 'Sm-1', zone: 'Sm', seats: 2 },
-  { number: 'J-9',  zone: 'J',  seats: 4 },
+  { number: 'J-10', zone: 'J',  seats: 4 },
   { id: 'tbl-c-3', number: 'Green',  zone: 'Green',  seats: 4 },
   { id: 'tbl-c-4', number: 'Yellow', zone: 'Yellow', seats: 4 },
   { number: 'P-6',  seats: 4 },
@@ -30,6 +30,7 @@ export const FIXED_TABLES = [
   { number: 'P-1',  seats: 4 },
   { id: 'tbl-c-2', number: 'Blue',   zone: 'Blue',   seats: 4 },
   { id: 'tbl-c-1', number: 'Red',    zone: 'Red',    seats: 4 },
+  { number: 'J-7',  zone: 'J',  seats: 4 },
   { number: 'J-6',  zone: 'J',  seats: 4 },
   { number: 'J-5',  zone: 'J',  seats: 4 },
 
@@ -42,10 +43,11 @@ export const FIXED_TABLES = [
   { number: 'G-2',  zone: 'G',  seats: 4 },
   { number: 'G-1',  zone: 'G',  seats: 4 },
 
-  // Jhula (Left): J-10, J-8, J-7
-  { number: 'J-10', zone: 'J',  seats: 4 },
+  // Jhula (Left): J-12, J-11, J-9, J-8
+  { number: 'J-12', zone: 'J',  seats: 4 },
+  { number: 'J-11', zone: 'J',  seats: 4 },
+  { number: 'J-9',  zone: 'J',  seats: 4 },
   { number: 'J-8',  zone: 'J',  seats: 4 },
-  { number: 'J-7',  zone: 'J',  seats: 4 },
 
   // Col 4: 4-7 to 4-1
   { number: '4-7',  seats: 4 },

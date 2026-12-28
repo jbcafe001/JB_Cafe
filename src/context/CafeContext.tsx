@@ -267,6 +267,7 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isRemoteUpdate = useRef(false);
   const recentShiftOrdersRef = useRef<Order[]>([]);
   const localMaxSeqByPrefixRef = useRef<Record<string, number>>({});
+  const seededMissingTablesRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(true);
   const [ordersReady, setOrdersReady] = useState(false);
   // Stays true until Firebase Auth resolves — prevents login-page flash on refresh
@@ -383,6 +384,25 @@ export const CafeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return t;
       });
+
+      if (rawTables.length > 0 && !seededMissingTablesRef.current) {
+        const existingIds = new Set(normalized.map((t) => t.id));
+        const requiredTables: Table[] = [
+          { id: 'tbl-j-11', number: 'J-11', name: 'Table J-11', seats: 4, status: 'available' },
+          { id: 'tbl-j-12', number: 'J-12', name: 'Table J-12', seats: 4, status: 'available' },
+        ];
+        const missing = requiredTables.filter((req) => !existingIds.has(req.id));
+        if (missing.length > 0) {
+          seededMissingTablesRef.current = true;
+          missing.forEach((req) => {
+            setDoc(doc(db, 'tables', req.id), req).catch(console.error);
+            normalized.push(req);
+          });
+        } else {
+          seededMissingTablesRef.current = true;
+        }
+      }
+
       setTables(normalized);
     });
     attachListener('menuItems', (rawItems: MenuItem[]) => {
