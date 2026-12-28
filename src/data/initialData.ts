@@ -1797,7 +1797,7 @@ export const INITIAL_TABLES: Table[] = [
   // Kunafa Section
   { id: 'tbl-sm-2', number: 'Sm-2', name: 'Table Sm-2', seats: 2, status: 'available' },
   { id: 'tbl-sm-1', number: 'Sm-1', name: 'Table Sm-1', seats: 2, status: 'available' },
-  { id: 'tbl-j-10', number: 'J-10', name: 'Table J-10', seats: 4, status: 'available' },
+  { id: 'tbl-j-11', number: 'J-11', name: 'Table J-11', seats: 4, status: 'available' },
   { id: 'tbl-c-3',  number: 'Green',  name: 'Green',  seats: 4, status: 'available' },
   { id: 'tbl-c-4',  number: 'Yellow', name: 'Yellow', seats: 4, status: 'available' },
   { id: 'tbl-p-6',  number: 'P-6',  name: 'Table P-6',  seats: 4, status: 'available' },
@@ -1821,9 +1821,9 @@ export const INITIAL_TABLES: Table[] = [
   { id: 'tbl-g-2',  number: 'G-2',  name: 'Table G-2',  seats: 4, status: 'available' },
   { id: 'tbl-g-1',  number: 'G-1',  name: 'Table G-1',  seats: 4, status: 'available' },
 
-  // Jhula (Left): J-12, J-11, J-9, J-8
+  // Jhula (Left): J-12, J-10, J-9, J-8
   { id: 'tbl-j-12', number: 'J-12', name: 'Table J-12', seats: 4, status: 'available' },
-  { id: 'tbl-j-11', number: 'J-11', name: 'Table J-11', seats: 4, status: 'available' },
+  { id: 'tbl-j-10', number: 'J-10', name: 'Table J-10', seats: 4, status: 'available' },
   { id: 'tbl-j-9',  number: 'J-9',  name: 'Table J-9',  seats: 4, status: 'available' },
   { id: 'tbl-j-8',  number: 'J-8',  name: 'Table J-8',  seats: 4, status: 'available' },
 

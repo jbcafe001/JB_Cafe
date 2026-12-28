@@ -200,7 +200,7 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               KUNAFA SECTION (Tables & Counter)
               8-column layout (matching floor plan):
                 Cols 1-2: Smoking (Sm-2, Sm-1)
-                Col 3: Jhula (J-10)
+                Col 3: Jhula (J-11)
                 Col 4: Color Zone (Green, Yellow)
                 Cols 5-8: Kunafa Counter & Tables (P-6..P-1, Blue, Red, J-7, J-6, J-5)
           ════════════════════════════════════════════════════════ */}
@@ -215,11 +215,11 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               <TableCell number="Sm-1" zone="Sm" />
             </div>
 
-            {/* Col 3: Jhula (J-10) */}
+            {/* Col 3: Jhula (J-11) */}
             <Col
               label="Jhula"
               labelColor="text-yellow-600"
-              items={[{ number: 'J-10', zone: 'J' }]}
+              items={[{ number: 'J-11', zone: 'J' }]}
             />
 
             {/* Col 4: Green & Yellow (formerly C-3 & C-4) */}
@@ -267,8 +267,8 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               JB CAFE FLOOR
               8-column layout (matching floor plan):
                 Col 1: Garden Left (G-6, G-5)
-                Col 2: Garden Main (G-7, J-11 above G-4, G-4 → G-1)
-                Col 3: Jhula (J-12 between G-7 & 4-7, J-9, J-8 aligned with 4-3 & 4-2)
+                Col 2: Garden Main (G-7, J-12 above G-4, G-4 → G-1)
+                Col 3: Jhula (J-10 between G-7 & 4-7, J-9, J-8 aligned with 4-3 & 4-2)
                 Col 4: Col 4 (4-7 → 4-1)
                 Col 5: Col 3 (3-5 → 3-1)
                 Col 6: Col 2 (2-5 → 2-1)
@@ -290,13 +290,13 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               ]}
             />
 
-            {/* Col 2: Garden Main: G-7, J-11, G-4 → G-1 */}
+            {/* Col 2: Garden Main: G-7, J-12, G-4 → G-1 */}
             <Col
               label="Garden"
               labelColor="text-green-700"
               items={[
                 { number: 'G-7', zone: 'G' },
-                { number: 'J-11', zone: 'J' },
+                { number: 'J-12', zone: 'J' },
                 { number: 'G-4', zone: 'G' },
                 { number: 'G-3', zone: 'G' },
                 { number: 'G-2', zone: 'G' },
@@ -304,12 +304,12 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               ]}
             />
 
-            {/* Col 3: Jhula: J-12 (between G-7 & 4-7), then J-9, J-8 */}
+            {/* Col 3: Jhula: J-10 (between G-7 & 4-7), then J-9, J-8 */}
             <Col
               label="Jhula"
               labelColor="text-yellow-600"
               items={[
-                { number: 'J-12', zone: 'J', spacerAfter: 3 },
+                { number: 'J-10', zone: 'J', spacerAfter: 3 },
                 { number: 'J-9', zone: 'J' },
                 { number: 'J-8', zone: 'J' },
               ]}
