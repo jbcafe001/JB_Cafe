@@ -48,30 +48,32 @@ export const WaiterView: React.FC = () => {
       ) : (
         <>
           {/* Main Tab Screen */}
-          {activeTab === 'home' && (
-            <WaiterOrderTaking
-              table={null}
-              selectedBrand={waiterBrand}
-              showWaiterHeader={true}
-              onOrderSent={handleOrderSent}
-              onNavigateToOrders={() => setActiveTab('orders')}
-            />
-          )}
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            {activeTab === 'home' && (
+              <WaiterOrderTaking
+                table={null}
+                selectedBrand={waiterBrand}
+                showWaiterHeader={true}
+                onOrderSent={handleOrderSent}
+                onNavigateToOrders={() => setActiveTab('orders')}
+              />
+            )}
 
-          {activeTab === 'orders' && (
-            <WaiterActiveOrders onSelectTableForOrder={(tblId) => { }} />
-          )}
+            {activeTab === 'orders' && (
+              <WaiterActiveOrders onSelectTableForOrder={(tblId) => { }} />
+            )}
 
-          {activeTab === 'tables' && (
-            <WaiterTables onSelectTable={handleSelectTable} />
-          )}
+            {activeTab === 'tables' && (
+              <WaiterTables onSelectTable={handleSelectTable} />
+            )}
 
-          {activeTab === 'profile' && <WaiterProfile />}
+            {activeTab === 'profile' && <WaiterProfile />}
+          </div>
 
-          {/* Fixed Bottom Navigation (Mobile First Clean Minimalism) */}
+          {/* Bottom Navigation (Flex Footer — never covers list items) */}
           <nav
             id="waiter-bottom-nav"
-            className="fixed bottom-0 left-0 right-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#EFE7DA] shadow-lg px-2 py-1.5 flex items-center justify-around"
+            className="shrink-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#EFE7DA] shadow-lg px-2 py-1.5 flex items-center justify-around"
           >
             <button
               id="waiter-nav-home"

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useCafe } from '../../context/CafeContext';
 import { Table, MenuItemCategory, OrderItem, PaymentMethod } from '../../types';
 import {
@@ -116,6 +116,13 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   const [tablePickerView, setTablePickerView] = useState<'map' | 'grid'>('map');
   const [selectedCategory, setSelectedCategory] = useState<Exclude<MenuItemCategory, 'All'> | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const listScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (listScrollRef.current) {
+      listScrollRef.current.scrollTop = 0;
+    }
+  }, [selectedCategory]);
   const [cart, setCart] = useState<Record<string, OrderItem>>({});
   const [customerName, setCustomerName] = useState('');
   const [customerNameError, setCustomerNameError] = useState(false);
@@ -429,7 +436,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
   if (isSuccess) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[450px] text-center bg-white rounded-2xl shadow-sm border border-stone-100">
+      <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center p-6 sm:p-8 min-h-0 text-center bg-white rounded-2xl shadow-sm border border-stone-100">
         <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 animate-bounce">
           <CheckCircle2 className="w-10 h-10" />
         </div>
@@ -500,15 +507,15 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#F8F6F0] relative min-h-0">
+    <div className="flex-1 flex flex-col h-full bg-[#F8F6F0] relative min-h-0 overflow-hidden">
       {showWaiterHeader && (
-        <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-4 bg-[#F9F8F6]">
+        <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-4 bg-[#F9F8F6] shrink-0 [&>div]:mb-0">
           <WaiterHeader />
         </div>
       )}
 
       {showWaiterHeader && readyOrders.length > 0 && (
-        <div className="mx-3 mt-1 mb-1 bg-emerald-600 text-white rounded-xl px-3 py-2 shadow-xs flex items-center justify-between gap-2">
+        <div className="mx-3 mt-1.5 mb-1 shrink-0 bg-emerald-600 text-white rounded-xl px-3 py-2 shadow-xs flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
             <span className="text-xs font-extrabold truncate">
@@ -530,7 +537,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       )}
 
       {/* Top Header */}
-      <div className="bg-white border-b border-stone-200/80 px-4 py-3 flex items-center justify-between sticky top-0 z-10 shadow-xs">
+      <div className="bg-white border-b border-stone-200/80 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between shrink-0 z-10 shadow-xs">
         <div className="flex items-center space-x-2">
           {(selectedCategory !== null || onBack) && (
             <button
@@ -597,7 +604,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       </div>
 
       {/* Search Bar & Category Breadcrumb */}
-      <div className="p-3 bg-white border-b border-stone-100 space-y-2.5">
+      <div className="p-3 bg-white border-b border-stone-100 space-y-2.5 shrink-0">
         <div className="relative">
           <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
           <input
@@ -649,7 +656,7 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
       </div>
 
       {/* Category Square Grid OR Selected Category / Search Item List */}
-      <div className={`flex-1 overflow-y-auto p-3 sm:p-4 ${showWaiterHeader ? 'pb-40' : 'pb-28'}`}>
+      <div ref={listScrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 pb-6 sm:pb-8">
         {!isShowingItems ? (
           categoryCards.length === 0 ? (
             <div className="text-center py-12 text-stone-400">
@@ -788,12 +795,8 @@ export const WaiterOrderTaking: React.FC<WaiterOrderTakingProps> = ({
 
       {/* Sticky Bottom Cart Bar */}
       {totalItemCount > 0 && (
-        <div
-          className={`left-0 right-0 z-20 bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-orange-50 border-t border-amber-200/90 text-stone-900 p-3.5 shadow-2xl ${
-            showWaiterHeader ? 'fixed bottom-[58px]' : 'fixed sm:sticky bottom-14 sm:bottom-0'
-          }`}
-        >
-          <div className="max-w-md mx-auto flex items-center justify-between">
+        <div className="shrink-0 z-20 bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-orange-50 border-t border-amber-200/90 text-stone-900 px-3.5 sm:px-5 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+          <div className="max-w-4xl mx-auto flex items-center justify-between">
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-black text-lg text-stone-900">₹{subtotal}</span>
